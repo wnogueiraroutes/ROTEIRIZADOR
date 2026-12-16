@@ -48,7 +48,6 @@
         <details class="accordion-item" open>
           <summary class="accordion-header">🎯 Clusterização</summary>
           <div class="accordion-body">
-            <p class="field-hint">Frequência em unidade semanal-equivalente (0,25 = 1x/mês, 0,5 = 2x/mês, 1 = 4x/mês...); tempo de visita em horas. Clusters já vêm pré-aplicados na planilha (Ferro/Bronze/Prata/Ouro/Diamante) — esse grid só define quanto tempo/quantas visitas cada tier recebe.</p>
             <div class="table-wrap">
               <table class="data-table" id="downtrade-cluster-grid"></table>
             </div>
@@ -71,14 +70,13 @@
               <input type="number" id="downtrade-raio-max" class="text-input" min="0" step="1" />
             </div>
             <button type="button" id="downtrade-btn-setorizar" class="btn btn-primary">Setorizar</button>
-            <p class="field-hint">Lojas com a coluna "Setor" preenchida na planilha mantêm esse setor como está (sem recalcular geografia/carga/raio); as demais seguem a setorização automática acima.</p>
           </div>
         </details>
 
         <details class="accordion-item">
           <summary class="accordion-header">🧭 Roteirização</summary>
           <div class="accordion-body">
-            <p class="field-hint" style="margin-bottom:6px;">Dias ativos (Domingo nunca entra na análise)</p>
+            <p class="field-hint" style="margin-bottom:6px;">Dias ativos</p>
             <div id="downtrade-dias-ativos-grid"></div>
 
             <div class="form-field">
@@ -105,7 +103,6 @@
               <label for="downtrade-km-rate">R$ por KM rodado</label>
               <input type="number" id="downtrade-km-rate" class="text-input" min="0" step="0.01" />
             </div>
-            <p class="field-hint">Teto de 8,4h (8h24) por dia é fixo, contado da chegada na 1ª loja até a saída da última — deslocamento casa↔loja nunca entra nesse teto, só no KM total do mês.</p>
 
             <button type="button" id="downtrade-btn-roteirizar" class="btn btn-primary">Roteirizar</button>
           </div>
@@ -128,7 +125,6 @@
               Mostrar colaboradores no mapa
             </label>
 
-            <p class="field-hint">Aloca automaticamente 1 colaborador por setor (todo colaborador é motorizado nesse modelo — a única regra é a loja mais próxima dentro do raio acima). Clique no pin de um colaborador no mapa para atribuir manualmente.</p>
           </div>
         </details>
       </div>

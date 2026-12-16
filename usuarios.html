@@ -32,17 +32,11 @@
 
   <div class="page-header">
     <h1>Gerenciador de Acessos</h1>
-    <p>Só e-mails cadastrados aqui conseguem criar conta e entrar. O perfil e a restrição de cliente valem de verdade (aplicados pelo banco).</p>
   </div>
 
   <div class="section-full">
     <div class="form-card" style="margin-bottom:16px;">
-      <strong>Como dar acesso a alguém</strong>
-      <ol style="margin:8px 0 0 18px;">
-        <li>Cadastre o e-mail, o perfil e as restrições abaixo.</li>
-        <li>Envie o convite (botão <em>Copiar convite</em> na linha da pessoa) com o link do sistema.</li>
-        <li>A pessoa abre o link, vai em <em>Primeiro acesso</em>, cria a senha com esse mesmo e-mail e confirma o e-mail recebido.</li>
-      </ol>
+      <strong>Convite</strong>
       <div class="form-field" style="margin-top:12px;">
         <label for="site-link">Link do sistema (para compartilhar)</label>
         <div style="display:flex;gap:6px;">
@@ -82,13 +76,11 @@
         <div class="form-field">
           <label for="user-cliente">Restrição de cliente</label>
           <select id="user-cliente" class="text-input"></select>
-          <p class="field-hint">A pessoa só enxerga os estudos desse cliente. "Todos" não restringe.</p>
         </div>
 
         <div class="form-field">
           <label for="user-limite">Limite de estudos por semana</label>
           <input type="number" id="user-limite" class="text-input" min="0" step="1" placeholder="Em branco = ilimitado" />
-          <p class="field-hint">Estudos novos nos últimos 7 dias. Admin não tem limite.</p>
         </div>
 
         <div id="user-message" class="alert" hidden></div>
@@ -104,18 +96,12 @@
     </div>
 
     <h2 style="margin:24px 0 8px;">Links externos ativos</h2>
-    <p class="field-hint">Links somente-leitura do mapa gerados pelos usuários. Revogar derruba o acesso na hora.</p>
     <div id="links-empty" class="empty-state" hidden>Nenhum link externo ativo.</div>
     <div class="table-wrap">
       <table class="data-table" id="links-table"></table>
     </div>
 
     <h2 style="margin:32px 0 8px;">LGPD: direitos do titular de colaboradores</h2>
-    <p class="field-hint">
-      Colaboradores de campo aparecem dentro dos estudos (nome, endereço residencial, coordenadas). Para atender
-      um pedido do titular, busque por nome ou código, exporte o que foi encontrado e, se for o caso, anonimize.
-      Anonimizar apaga nome, endereço e coordenadas dos registros marcados e não pode ser desfeito.
-    </p>
     <div style="display:flex;gap:6px;max-width:520px;">
       <input type="text" id="lgpd-busca" class="text-input" placeholder="Nome ou código (mín. 3 caracteres)" />
       <button type="button" id="lgpd-btn-buscar" class="btn btn-secondary">Buscar</button>
@@ -130,10 +116,6 @@
     </div>
 
     <h2 style="margin:32px 0 8px;">LGPD: retenção de dados</h2>
-    <p class="field-hint">
-      Apaga definitivamente estudos que estão na lixeira há mais de 30 dias, links externos vencidos e registros de
-      auditoria com mais de 12 meses (prazos da Política de Privacidade). Rode periodicamente, por exemplo uma vez por mês.
-    </p>
     <button type="button" id="lgpd-btn-limpeza" class="btn btn-secondary">Executar limpeza de dados</button>
     <div id="limpeza-message" class="alert" hidden></div>
 

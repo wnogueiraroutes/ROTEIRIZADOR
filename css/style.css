@@ -2137,6 +2137,156 @@ body.is-resizing-panel .mapa-canvas {
   background-color: var(--color-bg);
 }
 
+/* ---------- Filtros sempre em uma única linha (compactos) ----------
+   Se a tela for estreita demais, a linha ganha rolagem lateral em vez de quebrar. */
+
+.filter-toolbar,
+.mapa-toolbar,
+.roteiros-controls,
+.report-picker-grid,
+.report-filter-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.filter-toolbar > *,
+.mapa-toolbar > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.filter-toolbar {
+  padding: 2px 0;
+}
+
+.filter-toolbar .btn,
+.mapa-toolbar .btn,
+.roteiros-controls .btn,
+.report-filter-bar .btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.mapa-toolbar {
+  padding: 6px 10px;
+}
+
+.mapa-toolbar .toolbar-input {
+  width: 82px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+/* .btn define display, o que anulava o atributo hidden. */
+.btn[hidden] {
+  display: none;
+}
+
+.toolbar-divider {
+  align-self: stretch;
+  border-left: 1px solid var(--color-border);
+  margin: 0 4px;
+}
+
+.filter-toolbar .form-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.filter-toolbar .form-field label {
+  margin: 0;
+  font-size: 11px;
+}
+
+.filter-toolbar .form-field .text-input {
+  width: 110px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.report-picker-grid {
+  margin-bottom: 12px;
+}
+
+.report-picker-grid .form-field,
+.report-filter-grid .filter-field,
+.roteiros-controls .form-field {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.report-picker-grid .form-field {
+  max-width: 320px;
+}
+
+.roteiros-controls .form-field {
+  min-width: 70px;
+}
+
+.report-picker-grid .form-field label,
+.report-filter-grid .filter-field label,
+.roteiros-controls .form-field label {
+  margin-bottom: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.report-picker-grid .text-input,
+.report-filter-grid .text-input,
+.roteiros-controls .text-input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 6px;
+  font-size: 12px;
+}
+
+.report-filter-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.report-filter-bar .report-filter-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.report-filter-bar .filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding-top: 0;
+  white-space: nowrap;
+}
+
+.resumo-panel-body .report-filter-bar .filter-actions {
+  padding-top: 0;
+}
+
+/* ---------- Rodapé sempre no fim da tela, mesmo com pouco conteúdo ---------- */
+
+body {
+  min-height: 100vh;
+}
+
+body > .footer {
+  position: sticky;
+  top: 100vh;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px) {

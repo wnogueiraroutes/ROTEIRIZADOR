@@ -36,7 +36,6 @@
   <div id="vendas-import">
     <div class="page-header">
       <h1>Roteirização Vendas</h1>
-      <p>Importe a base de pontos de venda (e, opcionalmente, as abas de Rota e Colaborador) para setorizar e roteirizar a operação de vendas.</p>
     </div>
 
     <div class="section-full" style="max-width:1160px;margin:0 auto;">
@@ -91,7 +90,7 @@
             <p class="field-hint" style="margin-bottom:6px;">HC por Macro Regional</p>
             <div id="vendas-macro-hc-grid"></div>
 
-            <p class="field-hint" style="margin:14px 0 6px;">Clusters (mais relevante → menos relevante)</p>
+            <p class="field-hint" style="margin:14px 0 6px;">Clusters</p>
             <div class="table-wrap">
               <table class="data-table" id="vendas-cluster-grid"></table>
             </div>
@@ -104,7 +103,6 @@
             <div class="form-field">
               <label for="vendas-raio-max">Raio máximo de atendimento (km)</label>
               <input type="number" id="vendas-raio-max" class="text-input" min="0" step="1" />
-              <p class="field-hint">Setores que ultrapassarem esse raio ficam sinalizados no Resumo, sem gerar setores extras.</p>
             </div>
 
             <label class="view-toggle-field">
@@ -112,7 +110,6 @@
               Desconsiderar lojas com estoque total igual a zero
             </label>
 
-            <p class="field-hint">Lojas com a coluna "Setor" preenchida na planilha mantêm esse setor como está (sem recalcular geografia/HC/raio); as demais seguem a setorização automática acima.</p>
             <button type="button" id="vendas-btn-setorizar" class="btn btn-primary">Setorizar</button>
             <button type="button" id="vendas-btn-replicar-setor" class="btn btn-secondary" style="margin-top:8px;" title="Reconstrói só os setores vindos da coluna &quot;Setor&quot; da planilha, desfazendo edições manuais feitas depois no mapa pra essas lojas, sem mexer nos setores automáticos">↻ Replicar Setor da planilha</button>
           </div>
@@ -121,11 +118,9 @@
         <details class="accordion-item" open>
           <summary class="accordion-header">🧭 Roteirização</summary>
           <div class="accordion-body">
-            <p class="field-hint" style="margin-bottom:6px;">Dias ativos / horas por dia — usado só para o FORMATO de horas dos setores com loja Magazine Luiza (Domingo nunca entra na análise). Os demais setores usam as Variantes A/B abaixo para decidir dias ativos e horas.</p>
+            <p class="field-hint" style="margin-bottom:6px;">Dias ativos / horas (Magazine Luiza)</p>
             <div id="vendas-dias-ativos-grid"></div>
-            <p class="field-hint">Cada dia ativo começa com a carga horária máxima dos setores (acima) dividida igualmente entre os dias marcados, mas o campo ao lado de cada dia pode ser editado para dar a esse dia uma carga diferente.</p>
 
-            <p class="field-hint" style="margin-bottom:6px;">Setores com loja da bandeira Magazine Luiza sempre têm folga fixa na Terça (usando as horas acima); os demais setores seguem uma das 2 variantes abaixo.</p>
 
             <p class="field-hint" style="margin-bottom:6px;">Variante A — % de setores (não Magazine Luiza)</p>
             <div class="form-field" style="display:flex;align-items:center;gap:8px;">
@@ -145,7 +140,6 @@
               <input type="checkbox" id="vendas-considerar-almoco" />
               Considerar tempo de almoço
             </label>
-            <p class="field-hint">Insere o intervalo (CLT: 1h acima de 6h/dia, 15 min de 4h a 6h/dia) 3h após o início da jornada, deslocando os horários de entrada/saída seguintes — mas a exportação continua somando só as horas trabalhadas. Loja onde o promotor fica o dia inteiro não é dividida em 2 trechos.</p>
 
             <button type="button" id="vendas-btn-roteirizar" class="btn btn-primary" style="margin-top:12px;">Roteirizar</button>
           </div>

@@ -377,7 +377,7 @@ function buildFilterBar(container, state, onChange) {
     '<div class="filter-field"><label>Horas total (máx)</label><input id="sr-f-max" type="number" class="text-input" placeholder="Máx" /></div>' +
     "</div>" +
     '<div class="filter-actions">' +
-    '<button type="button" id="sr-f-clear" class="btn btn-secondary">Limpar Filtros</button>' +
+    '<button type="button" id="sr-f-clear" class="btn btn-secondary">Limpar</button>' +
     '<span class="filter-summary" id="sr-results-count"></span>' +
     "</div>";
 

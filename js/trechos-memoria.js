@@ -317,8 +317,5 @@ function memSummaryText() {
   if (memDisabledReason) {
     return "Memória de trechos indisponível (" + memDisabledReason + "): tudo foi consultado no Google.";
   }
-  return (
-    "Memória de trechos: " + memStats.memoria + " trecho(s) vieram do banco, " +
-    memStats.api + " foram consultados na API do Google (" + memStats.salvos + " novo(s) salvo(s))."
-  );
+  return "Trechos do banco: " + memStats.memoria + " · da API Google: " + memStats.api;
 }

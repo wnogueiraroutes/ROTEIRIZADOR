@@ -244,7 +244,7 @@ function buildDowntradeFilterBar(container, state, study, onChange) {
     '<div class="filter-field"><label>Sobrecarga</label><select id="dr-f-overloaded" class="text-input"><option value="">Todos</option><option value="sim">Sim</option><option value="nao">Não</option></select></div>' +
     "</div>" +
     '<div class="filter-actions">' +
-    '<button type="button" id="dr-f-clear" class="btn btn-secondary">Limpar Filtros</button>' +
+    '<button type="button" id="dr-f-clear" class="btn btn-secondary">Limpar</button>' +
     '<span class="filter-summary" id="dr-results-count"></span>' +
     "</div>";
 

@@ -226,7 +226,7 @@ function buildVendasFilterBar(container, state, study, onChange) {
     '<div class="filter-field"><label>Perfil</label><select id="vr-f-perfil" class="text-input"><option value="">Todos</option>' + VENDAS_PERFIL_KEYS.map(function (key) { return '<option value="' + escapeHtml(key) + '">' + escapeHtml(key) + "</option>"; }).join("") + "</select></div>" +
     "</div>" +
     '<div class="filter-actions">' +
-    '<button type="button" id="vr-f-clear" class="btn btn-secondary">Limpar Filtros</button>' +
+    '<button type="button" id="vr-f-clear" class="btn btn-secondary">Limpar</button>' +
     '<span class="filter-summary" id="vr-results-count"></span>' +
     "</div>";
 

@@ -32,11 +32,6 @@
 
   <div class="page-header">
     <h1>Mobilidade</h1>
-    <p>
-      Calcule, via Google Routes (transporte público), quais ônibus, metrô e baldeações são
-      necessários para atender as lojas roteirizadas (Segunda a Sábado) de um setor — ou de
-      todos os setores de uma UF de uma vez — e o custo mensal estimado.
-    </p>
   </div>
 
   <div class="section-full">
@@ -66,16 +61,15 @@
         <select id="mob-setor-scope" class="text-input"></select>
       </div>
       <div class="form-field">
-        <label for="mob-cross-day-filter">Considerar deslocamento em dias diferentes?</label>
+        <label for="mob-cross-day-filter">Ligar dias diferentes?</label>
         <select id="mob-cross-day-filter" class="text-input">
           <option value="nao">Não</option>
           <option value="sim">Sim</option>
         </select>
       </div>
       <div class="form-field">
-        <label for="mob-km-rate">R$ por KM (Motorizado)</label>
+        <label for="mob-km-rate">R$/km (moto)</label>
         <input type="number" id="mob-km-rate" class="text-input" min="0" step="0.01" placeholder="Ex: 0.80" />
-        <p class="field-hint">Usado para estimar o custo de quem roda de moto/carro próprio (perfil Hunter). Deixe em branco para não calcular custo, só distância/tempo.</p>
       </div>
     </div>
 
@@ -94,26 +88,6 @@
       <div id="mob-alert" class="alert" hidden></div>
       <p id="mob-mem-resumo" class="field-hint" hidden></p>
 
-      <p class="field-hint">
-        Calcula todos os dias roteirizados (Segunda a Sábado) do(s) setor(es) selecionado(s) de
-        uma vez. Deixe "Setor" em "Todos os setores" para rodar o processo completo de toda a
-        UF/Modal filtrados. Cada loja mostra o trecho de <strong>saída</strong> dela até a
-        próxima (não o de chegada) — por isso a última loja de cada sequência fica vazia nas
-        colunas de linhas/custo/tempo: a jornada terminou ali, não há próximo trecho a percorrer.
-        Para setores <strong>VT</strong>, traz as linhas de ônibus/metrô necessárias, o custo
-        mensal estimado — tarifa do trecho de saída × Frequência da loja × 4,33 semanas/mês — e o
-        tempo desse trecho; quando o Google não retorna tarifa/tempo (comum em sistemas
-        municipais de ônibus no Brasil), o valor fica marcado como "indisponível" em vez de
-        assumir zero. Para setores <strong>Motorizado</strong>, em vez de linhas/custo/tempo VT,
-        traz a distância e o tempo de moto do trecho de saída — métricas independentes das de VT.
-        "Considerar deslocamento em dias diferentes?" define se o trecho entre a última loja de
-        um dia roteirizado e a primeira do próximo (ex.: última de Segunda → primeira de Terça)
-        também é calculado ("Sim") ou se cada dia é tratado isoladamente, sem ligação entre eles
-        ("Não", padrão). Em ambos os casos, a última loja de cada dia ganha também um trecho de
-        volta para casa do colaborador cadastrado geograficamente mais próximo do setor (quando
-        o estudo tem colaboradores com coordenadas cadastradas). Cada trecho consultado é uma
-        chamada paga à API do Google Routes.
-      </p>
 
       <div id="mob-results" hidden>
         <div class="filter-toolbar">
