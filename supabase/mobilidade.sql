@@ -65,7 +65,7 @@ create policy trechos_admin_delete on public.trechos_cache for delete to authent
 create table if not exists public.configuracoes_mobilidade (
   id                     smallint primary key default 1 check (id = 1),
   usar_memoria           boolean not null default true,   -- sempre o banco antes da API
-  casas_decimais         smallint not null default 4 check (casas_decimais between 3 and 7), -- 4 = 6 primeiros dígitos
+  casas_decimais         smallint not null default 3 check (casas_decimais between 3 and 7), -- 3 = 5 primeiros dígitos (~110 m)
   validade_dias          integer not null default 365 check (validade_dias >= 0),            -- 0 = não vence
   separar_por_horario    boolean not null default false,  -- horário de partida (VT) não diferencia trechos
   tarifas_atualizadas_em timestamptz                      -- tarifa do Google salva antes disso é reconsultada

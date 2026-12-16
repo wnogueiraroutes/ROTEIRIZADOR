@@ -9,8 +9,8 @@
    opção na tela):
      - sempre procura no banco antes da API;
      - "mesmo trecho" = mesmo modo (TRANSIT ou TWO_WHEELER) + latitude e
-       longitude de origem e destino com os mesmos 6 primeiros dígitos
-       (4 casas decimais, sem arredondar);
+       longitude de origem e destino com os mesmos 5 primeiros dígitos
+       (3 casas decimais, cerca de 110 m, sem arredondar);
      - validade de 365 dias, ou até as tarifas serem atualizadas
        (tarifas_atualizadas_em), o que vier primeiro;
      - o horário de partida NÃO faz parte da comparação.
@@ -29,7 +29,7 @@
    ========================================================= */
 
 /* Mesmos valores de supabase/mobilidade.sql; usados se a tabela ainda não existir. */
-var MEM_DEFAULTS = { usar: true, casas: 4, validadeDias: 365, porHorario: false, tarifasAtualizadasEm: null };
+var MEM_DEFAULTS = { usar: true, casas: 3, validadeDias: 365, porHorario: false, tarifasAtualizadasEm: null };
 var MEM_BATCH = 40;
 
 /* chave -> resultado (acerto) ou null (já se sabe que não está no banco) */

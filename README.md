@@ -172,7 +172,7 @@ A tela Mobilidade usa essa base quando o Google não retorna a tarifa. Depois de
 
 ## Memória de trechos (Mobilidade)
 
-Antes de chamar a API paga do Google, a tela procura o trecho no banco (`trechos_cache`, criado por `supabase/mobilidade.sql`). "Mesmo trecho" = mesmo modo e latitude/longitude de origem e destino com os mesmos 6 primeiros dígitos (4 casas decimais, sem arredondar). O sentido inverso é outro trecho; o horário de partida não diferencia. Cada registro vale 365 dias. Respostas com erro não são gravadas.
+Antes de chamar a API paga do Google, a tela procura o trecho no banco (`trechos_cache`, criado por `supabase/mobilidade.sql`). "Mesmo trecho" = mesmo modo e latitude/longitude de origem e destino com os mesmos 5 primeiros dígitos (3 casas decimais, cerca de 110 m, sem arredondar). O sentido inverso é outro trecho; o horário de partida não diferencia. Cada registro vale 365 dias. Respostas com erro não são gravadas.
 
 Essas regras ficam na tabela `configuracoes_mobilidade` (uma linha, só o administrador altera) e não aparecem na tela. Quando as tarifas forem reajustadas, rode no SQL Editor para que os preços vindos do Google sejam consultados de novo:
 
