@@ -213,6 +213,14 @@ function renderSectorReport(container, study, options) {
         }
       }
 
+      var corBtn = rowEl.querySelector(".color-swatch-btn");
+      if (corBtn) {
+        corBtn.addEventListener("click", function (event) {
+          event.stopPropagation();
+          options.onTrocarCor(sector);
+        });
+      }
+
       var isolarBtn = rowEl.querySelector(".sector-isolar-btn");
       if (isolarBtn) {
         isolarBtn.addEventListener("click", function (event) {
@@ -297,7 +305,9 @@ function renderSectorReport(container, study, options) {
       "<td>" + escapeHtml(sector.uf || "—") + "</td>" +
       "<td>" + escapeHtml(String(sector.label)) + "</td>" +
       '<td title="' + escapeHtml(sector.colaboradorNome || "—") + '"><span>' + escapeHtml(sector.colaboradorNome || "—") + "</span></td>" +
-      '<td><span class="color-swatch" style="background-color:' + sector.color + ';"></span></td>' +
+      '<td>' + (!isReadOnly && sector.attended && options && options.onTrocarCor
+        ? '<button type="button" class="color-swatch color-swatch-btn" style="background-color:' + sector.color + ';" title="Trocar a cor do setor" aria-label="Trocar a cor do setor"></button>'
+        : '<span class="color-swatch" style="background-color:' + sector.color + ';"></span>') + '</td>' +
       "<td>" + formatHours(sector.hoursTotal) + "</td>" +
       "<td>" + formatHours(sector.hoursVisit) + "</td>" +
       "<td>" + sector.storeCount + "</td>" +

@@ -1062,18 +1062,29 @@ function runSectorization(rows, params) {
     };
   }
 
+  function somaHoras(bloco) {
+    return bloco.reduce(function (soma, index) { return soma + computeWeeklyHours(rows[index]); }, 0);
+  }
+
   function montarFase(indices, raioKm) {
     var aceitos = [];
-    var sobra = [];
-    formarBlocos(indices, opcoesBlocos(raioKm)).forEach(function (bloco) {
-      var horas = bloco.reduce(function (soma, index) { return soma + computeWeeklyHours(rows[index]); }, 0);
-      if (horas >= params.minHours) {
-        aceitos.push(bloco);
-      } else {
-        sobra = sobra.concat(bloco);
-      }
-    });
-    sobra = absorverSobras(aceitos, sobra, opcoesBlocos(raioKm));
+    var sobra = indices;
+    /* As sobras são reagrupadas entre si até não sair mais nenhum bloco com a
+       carga mínima: nada que atinja o mínimo pode terminar como "Sem Setor". */
+    var formou = true;
+    while (formou && sobra.length) {
+      formou = false;
+      var resto = [];
+      formarBlocos(sobra, opcoesBlocos(raioKm)).forEach(function (bloco) {
+        if (somaHoras(bloco) >= params.minHours) {
+          aceitos.push(bloco);
+          formou = true;
+        } else {
+          resto = resto.concat(bloco);
+        }
+      });
+      sobra = absorverSobras(aceitos, resto, opcoesBlocos(raioKm));
+    }
     return {
       clusters: aceitos.map(function (bloco) {
         return {
@@ -1087,7 +1098,29 @@ function runSectorization(rows, params) {
 
   var faseVT = montarFase(candidateIndices, params.radiusVT);
   var faseMotorizado = montarFase(faseVT.leftover, params.radiusMotorizado);
-  var semSetorIndices = faseMotorizado.leftover;
+
+  /* "Sem Setor" é agrupado por UF. Se algum desses grupos atingir a carga
+     mínima, ele vira setor atendido. */
+  var porUfSobra = {};
+  faseMotorizado.leftover.forEach(function (index) {
+    var uf = rows[index].UF || "—";
+    (porUfSobra[uf] = porUfSobra[uf] || []).push(index);
+  });
+  var semSetorIndices = [];
+  var gruposSemSetor = [];
+  Object.keys(porUfSobra).sort(function (a, b) {
+    return a.localeCompare(b, "pt-BR");
+  }).forEach(function (uf) {
+    formarBlocos(porUfSobra[uf], opcoesBlocos(params.radiusMotorizado)).forEach(function (bloco) {
+      var grupo = { uf: uf, indices: bloco, hours: somaHoras(bloco) };
+      if (grupo.hours >= params.minHours) {
+        faseMotorizado.clusters.push(grupo);
+      } else {
+        gruposSemSetor.push(grupo);
+        semSetorIndices = semSetorIndices.concat(bloco);
+      }
+    });
+  });
 
   var sectors = [];
   var sectorNumber = 1;
@@ -1143,83 +1176,59 @@ function runSectorization(rows, params) {
   /* Stores that never reached the minimum workload are still split by
      UF and by the motorized radius, instead of one single catch-all
      bucket, so the report shows where each unattended cluster actually is. */
-  if (semSetorIndices.length > 0) {
-    var byUf = {};
-    semSetorIndices.forEach(function (index) {
-      var uf = rows[index].UF || "—";
-      if (!byUf[uf]) {
-        byUf[uf] = [];
-      }
-      byUf[uf].push(index);
+  gruposSemSetor.forEach(function (cluster) {
+    var uf = cluster.uf;
+    var radiusKm = computeClusterRadiusKm(rows, cluster.indices);
+    var hoursVisit = 0;
+
+    /* These stores never reached the minimum workload to become a
+       real, staffed sector, but the report still shows the modal
+       and contract tier they resemble (based on the same radius
+       and workload bands used for the real sectors) so it's clear
+       how close each unattended group is to being viable:
+       - below the minimum workload: still genuinely unattended,
+         no contract tier suggested;
+       - between the minimum and the Part Time cap: Part Time;
+         (unless the radius is already Motorizado, which always
+         suggests Full Time);
+       - above the Part Time cap (up to Full Time): Full Time. */
+    var suggestedModal = radiusKm <= params.radiusVT ? "VT" : "Motorizado";
+    var suggestedContrato;
+    if (cluster.hours < params.minHours) {
+      suggestedContrato = "";
+    } else if (suggestedModal === "Motorizado") {
+      suggestedContrato = "Full Time";
+    } else if (cluster.hours <= params.maxPartTime) {
+      suggestedContrato = "Part Time";
+    } else {
+      suggestedContrato = "Full Time";
+    }
+
+    cluster.indices.forEach(function (index) {
+      var row = rows[index];
+      hoursVisit += computeVisitHours(row);
+      row["SETOR SISTEMA"] = sectorNumber;
+      row["TIPO DE CONTRAÇÃO"] = "";
+      row.MODAL = "";
+      row.RAIO = Math.round(radiusKm * 10) / 10;
     });
 
-    Object.keys(byUf).sort(function (a, b) {
-      return a.localeCompare(b, "pt-BR");
-    }).forEach(function (uf) {
-      var opcoesSemSetor = opcoesBlocos(params.radiusMotorizado);
-      var ufResult = {
-        clusters: formarBlocos(byUf[uf], opcoesSemSetor).map(function (bloco) {
-          return {
-            indices: bloco,
-            hours: bloco.reduce(function (soma, index) { return soma + computeWeeklyHours(rows[index]); }, 0)
-          };
-        })
-      };
-
-      ufResult.clusters.forEach(function (cluster) {
-        var radiusKm = computeClusterRadiusKm(rows, cluster.indices);
-        var hoursVisit = 0;
-
-        /* These stores never reached the minimum workload to become a
-           real, staffed sector, but the report still shows the modal
-           and contract tier they resemble (based on the same radius
-           and workload bands used for the real sectors) so it's clear
-           how close each unattended group is to being viable:
-           - below the minimum workload: still genuinely unattended,
-             no contract tier suggested;
-           - between the minimum and the Part Time cap: Part Time;
-             (unless the radius is already Motorizado, which always
-             suggests Full Time);
-           - above the Part Time cap (up to Full Time): Full Time. */
-        var suggestedModal = radiusKm <= params.radiusVT ? "VT" : "Motorizado";
-        var suggestedContrato;
-        if (cluster.hours < params.minHours) {
-          suggestedContrato = "";
-        } else if (suggestedModal === "Motorizado") {
-          suggestedContrato = "Full Time";
-        } else if (cluster.hours <= params.maxPartTime) {
-          suggestedContrato = "Part Time";
-        } else {
-          suggestedContrato = "Full Time";
-        }
-
-        cluster.indices.forEach(function (index) {
-          var row = rows[index];
-          hoursVisit += computeVisitHours(row);
-          row["SETOR SISTEMA"] = sectorNumber;
-          row["TIPO DE CONTRAÇÃO"] = "";
-          row.MODAL = "";
-          row.RAIO = Math.round(radiusKm * 10) / 10;
-        });
-
-        sectors.push({
-          number: sectorNumber,
-          label: String(sectorNumber),
-          uf: uf,
-          modal: suggestedModal,
-          contrato: suggestedContrato,
-          color: UNASSIGNED_PIN_COLOR,
-          hoursTotal: cluster.hours,
-          hoursVisit: hoursVisit,
-          storeCount: cluster.indices.length,
-          radiusKm: Math.round(radiusKm * 10) / 10,
-          attended: false
-        });
-
-        sectorNumber++;
-      });
+    sectors.push({
+      number: sectorNumber,
+      label: String(sectorNumber),
+      uf: uf,
+      modal: suggestedModal,
+      contrato: suggestedContrato,
+      color: UNASSIGNED_PIN_COLOR,
+      hoursTotal: cluster.hours,
+      hoursVisit: hoursVisit,
+      storeCount: cluster.indices.length,
+      radiusKm: Math.round(radiusKm * 10) / 10,
+      attended: false
     });
-  }
+
+    sectorNumber++;
+  });
 
   return {
     sectors: sectors,

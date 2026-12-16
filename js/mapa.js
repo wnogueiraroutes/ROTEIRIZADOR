@@ -507,6 +507,7 @@ function runSetorizarClick() {
   var result = runSectorization(currentStudy.rows, params);
 
   currentStudy.sectors = result.sectors;
+  colorirSetores(currentStudy, currentStudy.sectors);
   sectorSummary = result.sectors;
   sectorized = true;
   viewMode = "depois";
@@ -671,6 +672,7 @@ function renderResumoContent() {
       renderMapPins();
     },
     onSectorClick: focusSector,
+    onTrocarCor: abrirMenuCores,
     onRoteirizarSector: openSectorRoteirizarModal,
     onIsolarSector: toggleIsolatedSector,
     isSectorIsolated: function (sector) {
@@ -1859,8 +1861,8 @@ function runDividirClick() {
   });
 
   var nextNumber = getNextSectorNumber();
-  var colorIndex = currentStudy.sectors.filter(function (s) { return s.attended; }).length;
   var createdHours = [];
+  var novosSetores = [];
 
   groups.forEach(function (groupRows) {
     var radiusKm = computeGroupRadiusKm(groupRows);
@@ -1875,9 +1877,6 @@ function runDividirClick() {
 
     var modal = radiusKm <= params.radiusVT ? "VT" : "Motorizado";
     var contrato = modal === "Motorizado" ? "Full Time" : (hoursTotal <= params.maxPartTime ? "Part Time" : "Full Time");
-    var color = SECTOR_COLORS[colorIndex % SECTOR_COLORS.length];
-    colorIndex++;
-
     groupRows.forEach(function (row) {
       row["SETOR SISTEMA"] = nextNumber;
       row["TIPO DE CONTRAÇÃO"] = contrato;
@@ -1891,18 +1890,25 @@ function runDividirClick() {
       uf: mostCommonUfFromRows(groupRows),
       modal: modal,
       contrato: contrato,
-      color: color,
+      color: UNASSIGNED_PIN_COLOR,
       hoursTotal: hoursTotal,
       hoursVisit: hoursVisit,
       storeCount: groupRows.length,
       radiusKm: Math.round(radiusKm * 10) / 10,
-      attended: true
+      attended: hoursTotal >= params.minHours
     });
+    novosSetores.push(currentStudy.sectors[currentStudy.sectors.length - 1]);
 
     nextNumber++;
   });
 
   reconcileOldSectors(Object.keys(affectedOldSectorNumbers).map(Number));
+  novosSetores.forEach(function (s) {
+    if (!s.attended) {
+      marcarSemSetor(s);
+    }
+  });
+  colorirSetores(currentStudy, novosSetores);
 
   sectorSummary = currentStudy.sectors;
   sectorized = true;
@@ -1959,6 +1965,11 @@ function runDividirClick() {
     }
   }
 
+  var semMinimo = novosSetores.filter(function (s) { return !s.attended; }).length;
+  if (semMinimo > 0) {
+    message += "\n\n" + semMinimo + " deles ficaram abaixo da carga mínima de " + formatHoursPtBr(params.minHours) + "h e estão como Sem Setor.";
+  }
+
   if (groups.length !== qtd) {
     message += "\n\n" + mensagemSetoresExtras(qtd, groups.length, params.radiusMotorizado);
   }
@@ -2000,12 +2011,43 @@ function reconcileOldSectors(oldNumbers) {
     sector.hoursVisit = hoursVisit;
     sector.radiusKm = Math.round(radiusKm * 10) / 10;
     sector.uf = mostCommonUfFromRows(remainingRows);
+    aplicarCargaMinima(sector);
   });
+}
+
+/** Setor cinza, sem modal nem contrato nas lojas. */
+function marcarSemSetor(sector) {
+  sector.attended = false;
+  sector.color = UNASSIGNED_PIN_COLOR;
+  currentStudy.rows.forEach(function (row) {
+    if (row["SETOR SISTEMA"] === sector.number) {
+      row["TIPO DE CONTRAÇÃO"] = "";
+      row.MODAL = "";
+    }
+  });
+}
+
+/**
+ * Abaixo da carga mínima o setor é "Sem Setor" (cinza); ao atingir o mínimo
+ * ele ganha cor. Setores replicados da planilha ficam como vieram.
+ */
+function aplicarCargaMinima(sector) {
+  if (sector.setorReplicado) {
+    return;
+  }
+  var atende = sector.hoursTotal >= readSectorizationParams().minHours;
+  if (!atende) {
+    marcarSemSetor(sector);
+  } else if (!sector.attended || sector.color === UNASSIGNED_PIN_COLOR) {
+    sector.attended = true;
+    colorirSetores(currentStudy, [sector]);
+  }
 }
 
 /* ---------- Atribuir ao setor (moves the Desenhar selection into a chosen sector) ---------- */
 
 function initAtribuirTool() {
+  initMenuCores();
   document.getElementById("btn-atribuir").addEventListener("click", runAtribuirClick);
 }
 
@@ -2037,28 +2079,20 @@ function runAtribuirClick() {
   var targetSector = currentStudy.sectors.filter(function (s) { return s.number === targetNumber; })[0];
 
   if (!targetSector) {
-    var colorIndex = currentStudy.sectors.filter(function (s) { return s.attended; }).length;
     targetSector = {
       number: targetNumber,
       label: String(targetNumber),
       uf: "",
       modal: "",
       contrato: "",
-      color: SECTOR_COLORS[colorIndex % SECTOR_COLORS.length],
+      color: UNASSIGNED_PIN_COLOR,
       hoursTotal: 0,
       hoursVisit: 0,
       storeCount: 0,
       radiusKm: 0,
-      attended: true
+      attended: false
     };
     currentStudy.sectors.push(targetSector);
-  } else if (!targetSector.attended) {
-    // Assigning stores by hand into a former "Sem Setor" bucket means it
-    // is now genuinely staffed, so it stops being an unattended leftover
-    // and gets its own color like any other real sector.
-    var attendedColorIndex = currentStudy.sectors.filter(function (s) { return s.attended; }).length;
-    targetSector.attended = true;
-    targetSector.color = SECTOR_COLORS[attendedColorIndex % SECTOR_COLORS.length];
   }
 
   lastSelectedRows.forEach(function (row) {
@@ -2066,6 +2100,7 @@ function runAtribuirClick() {
   });
 
   recomputeSectorAggregates(targetSector, readSectorizationParams());
+  aplicarCargaMinima(targetSector);
   reconcileOldSectors(Object.keys(affectedOldSectorNumbers).map(Number));
 
   sectorSummary = currentStudy.sectors;
@@ -2663,6 +2698,24 @@ function wireEmployeePopup(popup, employee) {
  * clicking a sector's row in the Resumo table.
  */
 function focusSector(sector) {
+  var coords = focusSectorHighlight(sector);
+  if (coords.length === 0) {
+    return;
+  }
+
+  /* No panel-width compensation here: the panel is docked beside the map, not
+     floating over it, so the map container is already just the visible area.
+     Padding it by the panel width (as this did while the panel was an
+     overlay) would now push the sector off toward the right edge. */
+  if (coords.length === 1) {
+    mapInstance.setView(coords[0], Math.max(mapInstance.getZoom(), 13), { animate: true });
+  } else {
+    mapInstance.fitBounds(coords, { padding: [30, 30] });
+  }
+}
+
+/** Desenha os anéis em volta das lojas do setor, sem mover o mapa. */
+function focusSectorHighlight(sector) {
   var coords = currentStudy.rows
     .filter(function (row) {
       return row["SETOR SISTEMA"] === sector.number && isFilled(row.LATITUDE) && isFilled(row.LONGITUDE);
@@ -2670,10 +2723,6 @@ function focusSector(sector) {
     .map(function (row) {
       return [row.LATITUDE, row.LONGITUDE];
     });
-
-  if (coords.length === 0) {
-    return;
-  }
 
   if (sectorHighlightLayer) {
     mapInstance.removeLayer(sectorHighlightLayer);
@@ -2691,16 +2740,7 @@ function focusSector(sector) {
   });
 
   sectorHighlightLayer.addTo(mapInstance);
-
-  /* No panel-width compensation here: the panel is docked beside the map, not
-     floating over it, so the map container is already just the visible area.
-     Padding it by the panel width (as this did while the panel was an
-     overlay) would now push the sector off toward the right edge. */
-  if (coords.length === 1) {
-    mapInstance.setView(coords[0], Math.max(mapInstance.getZoom(), 13), { animate: true });
-  } else {
-    mapInstance.fitBounds(coords, { padding: [30, 30] });
-  }
+  return coords;
 }
 
 /**
@@ -2803,8 +2843,55 @@ function buildSectorTotalsPopupSection(row) {
     escapeHtml(String(sector.label)) +
     "</div>" +
     totalsHtml +
-    "</div>"
+    "</div>" +
+    (isReadOnlyMode ? "" : montarMenuCores(currentStudy, sector))
   );
+}
+
+/** Aplica a cor escolhida no menu e atualiza mapa e Resumo. */
+function trocarCorDoSetor(numero, cor) {
+  var sector = currentStudy.sectors.filter(function (s) { return s.number === numero; })[0];
+  if (isReadOnlyMode || !sector) {
+    return;
+  }
+  sector.color = cor;
+  sectorSummary = currentStudy.sectors;
+
+  updateStudy(currentStudy).catch(function (error) {
+    console.error("Error saving sector color:", error);
+  });
+
+  mapInstance.closePopup();
+  renderMapPins();
+  if (isResumoPanelOpen()) {
+    renderResumoContent();
+  }
+  focusSectorHighlight(sector);
+}
+
+function initMenuCores() {
+  /* Captura: os popups do Leaflet não deixam o clique chegar ao document. */
+  document.addEventListener("click", function (event) {
+    var botao = event.target.closest && event.target.closest(".cor-opcao");
+    if (!botao) {
+      return;
+    }
+    event.preventDefault();
+    trocarCorDoSetor(Number(botao.closest(".cor-menu").dataset.setor), botao.dataset.cor);
+  }, true);
+}
+
+/** Abre o menu de cores sobre o mapa, no centro do setor (usado pelo Resumo). */
+function abrirMenuCores(sector) {
+  var centro = centrosDosSetores(currentStudy.rows)[sector.number];
+  if (!centro || !sector.attended) {
+    return;
+  }
+  focusSector(sector);
+  L.popup({ className: "store-popup-wrap" })
+    .setLatLng([centro.lat, centro.lon])
+    .setContent('<div class="store-popup">' + montarMenuCores(currentStudy, sector) + "</div>")
+    .openOn(mapInstance);
 }
 
 function buildRoutePopupSection(row) {

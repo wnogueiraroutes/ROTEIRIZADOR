@@ -2592,3 +2592,12 @@ body > .footer {
     font-size: 16px;
   }
 }
+
+/* Menu de cores dos setores */
+.color-swatch-btn { cursor: pointer; padding: 0; width: 20px; height: 20px; }
+.cor-menu { margin-top: 8px; width: 208px; }
+.cor-grade { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 4px; }
+.cor-opcao { width: 22px; height: 22px; padding: 0; border: 2px solid #fff; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2); cursor: pointer; }
+.cor-opcao.is-vizinha { opacity: 0.3; }
+.cor-opcao.is-atual { box-shadow: 0 0 0 2px #111; }
+.cor-aviso { font-size: 11px; color: #b42318; }
