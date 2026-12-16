@@ -85,8 +85,6 @@ document.addEventListener("DOMContentLoaded", function () {
   document.getElementById("mob-cross-day-filter").addEventListener("change", clearResults);
 
   document.getElementById("mob-calcular-btn").addEventListener("click", runCalcularMobilidade);
-  initMemoriaConfig();
-
   document.getElementById("mob-view-setor-filter").addEventListener("change", function () {
     renderResultsTable();
     renderStatCards();

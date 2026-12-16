@@ -54,3 +54,36 @@ create policy trechos_update on public.trechos_cache for update to authenticated
 drop policy if exists trechos_admin_delete on public.trechos_cache;
 create policy trechos_admin_delete on public.trechos_cache for delete to authenticated
   using (public.eh_admin());
+
+-- ---------------------------------------------------------------------
+-- Regras da memória: valem para todos, sem opção na tela. Uma linha só.
+-- Para mudar, use o SQL Editor (ou o Table Editor) do Supabase.
+--
+-- Quando as tarifas de transporte forem reajustadas, rode:
+--   update public.configuracoes_mobilidade set tarifas_atualizadas_em = now() where id = 1;
+-- ---------------------------------------------------------------------
+create table if not exists public.configuracoes_mobilidade (
+  id                     smallint primary key default 1 check (id = 1),
+  usar_memoria           boolean not null default true,   -- sempre o banco antes da API
+  casas_decimais         smallint not null default 4 check (casas_decimais between 3 and 7), -- 4 = 6 primeiros dígitos
+  validade_dias          integer not null default 365 check (validade_dias >= 0),            -- 0 = não vence
+  separar_por_horario    boolean not null default false,  -- horário de partida (VT) não diferencia trechos
+  tarifas_atualizadas_em timestamptz                      -- tarifa do Google salva antes disso é reconsultada
+);
+insert into public.configuracoes_mobilidade (id) values (1) on conflict (id) do nothing;
+
+alter table public.configuracoes_mobilidade enable row level security;
+
+grant select, insert, update on public.configuracoes_mobilidade to authenticated;
+
+drop policy if exists config_mob_select on public.configuracoes_mobilidade;
+create policy config_mob_select on public.configuracoes_mobilidade for select to authenticated
+  using (public.tem_acesso());
+
+drop policy if exists config_mob_admin_insert on public.configuracoes_mobilidade;
+create policy config_mob_admin_insert on public.configuracoes_mobilidade for insert to authenticated
+  with check (public.eh_admin());
+
+drop policy if exists config_mob_admin_update on public.configuracoes_mobilidade;
+create policy config_mob_admin_update on public.configuracoes_mobilidade for update to authenticated
+  using (public.eh_admin()) with check (public.eh_admin());

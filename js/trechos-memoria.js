@@ -5,13 +5,15 @@
    (tabela trechos_cache) se aquele trecho já foi consultado. Só chama a
    API quando não encontra, e então grava o resultado para a próxima vez.
 
-   O que define "o mesmo trecho":
-     modo (TRANSIT ou TWO_WHEELER) + latitude/longitude da origem +
-     latitude/longitude do destino, arredondadas para N casas decimais
-     (parâmetro "Precisão das coordenadas"). Origem e destino iguais nessa
-     precisão => resposta vem do banco. Opcionalmente também entra o
-     horário de partida (faixa da hora + dia útil/sábado), já que o
-     transporte público muda com o horário.
+   Regras FIXAS, guardadas no banco (tabela configuracoes_mobilidade, sem
+   opção na tela):
+     - sempre procura no banco antes da API;
+     - "mesmo trecho" = mesmo modo (TRANSIT ou TWO_WHEELER) + latitude e
+       longitude de origem e destino com os mesmos 6 primeiros dígitos
+       (4 casas decimais, sem arredondar);
+     - validade de 365 dias, ou até as tarifas serem atualizadas
+       (tarifas_atualizadas_em), o que vier primeiro;
+     - o horário de partida NÃO faz parte da comparação.
 
    Só o resultado BRUTO do Google é guardado (linhas, tarifa do Google,
    duração, distância). Tarifa de reserva (planilha consolidada), regra de
@@ -26,74 +28,47 @@
    consultando o Google (a memória é desligada só para aquela execução).
    ========================================================= */
 
-var MEM_STORAGE_KEY = "ever-mobilidade-memoria";
-var MEM_DEFAULTS = { modo: "usar", casas: 5, validadeDias: 90, porHorario: "nao" };
+/* Mesmos valores de supabase/mobilidade.sql; usados se a tabela ainda não existir. */
+var MEM_DEFAULTS = { usar: true, casas: 4, validadeDias: 365, porHorario: false, tarifasAtualizadasEm: null };
 var MEM_BATCH = 40;
 
 /* chave -> resultado (acerto) ou null (já se sabe que não está no banco) */
 var memSession = {};
-var memRefreshed = {}; /* trechos já reconsultados no modo "atualizar" */
 var memStats = { memoria: 0, api: 0, salvos: 0 };
 var memDisabledReason = null;
+var memConfigPromise = null;
 
 function memFilled(value) {
   return value !== null && value !== undefined && value !== "";
 }
 
-/* ---------- Parâmetros (tela + localStorage) ---------- */
+/* ---------- Configuração (somente do banco) ---------- */
 
-function getMemoriaConfig() {
-  var stored = {};
-  try {
-    stored = JSON.parse(window.localStorage.getItem(MEM_STORAGE_KEY) || "{}");
-  } catch (error) {
-    stored = {};
+/** Lê as regras uma vez por cálculo. */
+function loadMemoriaConfig() {
+  if (!memConfigPromise) {
+    memConfigPromise = sbRun(function () {
+      return sb.from("configuracoes_mobilidade").select("*").eq("id", 1).maybeSingle();
+    }).then(
+      function (row) {
+        if (!row) {
+          return MEM_DEFAULTS;
+        }
+        return {
+          usar: row.usar_memoria,
+          casas: row.casas_decimais,
+          validadeDias: row.validade_dias,
+          porHorario: row.separar_por_horario,
+          tarifasAtualizadasEm: row.tarifas_atualizadas_em
+        };
+      },
+      function (error) {
+        console.error("Configuração de mobilidade não lida; usando o padrão:", error.message);
+        return MEM_DEFAULTS;
+      }
+    );
   }
-  var cfg = Object.assign({}, MEM_DEFAULTS, stored);
-
-  var modo = document.getElementById("mob-mem-modo");
-  var casas = document.getElementById("mob-mem-casas");
-  var validade = document.getElementById("mob-mem-validade");
-  var horario = document.getElementById("mob-mem-horario");
-
-  if (modo) { cfg.modo = modo.value; }
-  if (casas) { cfg.casas = parseInt(casas.value, 10); }
-  if (validade) { cfg.validadeDias = parseInt(validade.value, 10); }
-  if (horario) { cfg.porHorario = horario.value; }
-
-  if (isNaN(cfg.casas)) { cfg.casas = MEM_DEFAULTS.casas; }
-  cfg.casas = Math.min(7, Math.max(3, cfg.casas));
-  if (isNaN(cfg.validadeDias) || cfg.validadeDias < 0) { cfg.validadeDias = MEM_DEFAULTS.validadeDias; }
-  return cfg;
-}
-
-function initMemoriaConfig() {
-  var stored = {};
-  try {
-    stored = JSON.parse(window.localStorage.getItem(MEM_STORAGE_KEY) || "{}");
-  } catch (error) {
-    stored = {};
-  }
-  var cfg = Object.assign({}, MEM_DEFAULTS, stored);
-
-  var fields = {
-    "mob-mem-modo": cfg.modo,
-    "mob-mem-casas": cfg.casas,
-    "mob-mem-validade": cfg.validadeDias,
-    "mob-mem-horario": cfg.porHorario
-  };
-  Object.keys(fields).forEach(function (id) {
-    var element = document.getElementById(id);
-    if (!element) {
-      return;
-    }
-    element.value = fields[id];
-    element.addEventListener("change", function () {
-      try {
-        window.localStorage.setItem(MEM_STORAGE_KEY, JSON.stringify(getMemoriaConfig()));
-      } catch (error) {}
-    });
-  });
+  return memConfigPromise;
 }
 
 /* ---------- Chave do trecho ---------- */
@@ -103,13 +78,14 @@ function memIsResidencial(row) {
   return !memFilled(row.UF) && !memFilled(row.CIDADE) && !memFilled(row["CODIGO PDV"]) && !memFilled(row["Codigo PDV"]);
 }
 
-function memRound(value, casas) {
-  var factor = Math.pow(10, casas);
-  return (Math.round(Number(value) * factor) / factor).toFixed(casas);
+/** Mantém as primeiras casas decimais SEM arredondar (compara os primeiros dígitos). */
+function memCut(value, casas) {
+  var text = Number(value).toFixed(10);
+  return text.slice(0, text.indexOf(".") + 1 + casas);
 }
 
 function memTimeBand(mode, departureTime, cfg) {
-  if (cfg.porHorario !== "sim" || mode !== "TRANSIT" || !departureTime) {
+  if (!cfg.porHorario || mode !== "TRANSIT" || !departureTime) {
     return "";
   }
   var date = new Date(departureTime);
@@ -141,8 +117,8 @@ function memBuildKey(mode, originRow, destRow, departureTime, cfg) {
 
   var band = memTimeBand(mode, departureTime, cfg);
   var coords = [
-    memRound(originRow.LATITUDE, cfg.casas), memRound(originRow.LONGITUDE, cfg.casas),
-    memRound(destRow.LATITUDE, cfg.casas), memRound(destRow.LONGITUDE, cfg.casas)
+    memCut(originRow.LATITUDE, cfg.casas), memCut(originRow.LONGITUDE, cfg.casas),
+    memCut(destRow.LATITUDE, cfg.casas), memCut(destRow.LONGITUDE, cfg.casas)
   ];
   var residencial = memIsResidencial(originRow) || memIsResidencial(destRow);
 
@@ -164,11 +140,17 @@ function memBuildKey(mode, originRow, destRow, departureTime, cfg) {
 /* ---------- Banco ---------- */
 
 function memIsFresh(row, cfg) {
-  if (cfg.validadeDias === 0) {
-    return true;
+  var savedAt = new Date(row.atualizado_em).getTime();
+
+  if (cfg.validadeDias > 0 && Date.now() - savedAt > cfg.validadeDias * 24 * 60 * 60 * 1000) {
+    return false;
   }
-  var ageMs = Date.now() - new Date(row.atualizado_em).getTime();
-  return ageMs <= cfg.validadeDias * 24 * 60 * 60 * 1000;
+  /* Tarifa atualizada: só o que tem preço do próprio Google precisa ser consultado de novo;
+     tarifa da planilha e R$/km já são recalculados na hora, sem custo. */
+  if (cfg.tarifasAtualizadasEm && row.resultado && row.resultado.fareSource === "google") {
+    return savedAt >= new Date(cfg.tarifasAtualizadasEm).getTime();
+  }
+  return true;
 }
 
 function memDisable(error) {
@@ -210,7 +192,6 @@ function memSave(key, raw) {
   var result = Object.assign({}, raw);
   delete result.origemDado;
   memSession[key.chave] = result;
-  memRefreshed[key.chave] = true;
 
   var record = Object.assign({}, key, { resultado: result, atualizado_em: new Date().toISOString() });
   sbRun(function () {
@@ -226,62 +207,57 @@ function memSave(key, raw) {
 function memResetStats() {
   memStats = { memoria: 0, api: 0, salvos: 0 };
   memDisabledReason = null;
-  memRefreshed = {};
+  memConfigPromise = null; /* relê as regras e o banco a cada cálculo */
+  memSession = {};
 }
 
 /**
- * Devolve o trecho "cru". Procura na memória; se não achar (ou se o modo for
- * "não usar"/"atualizar"), chama `fetchFn` (Google) e grava o resultado.
+ * Devolve o trecho "cru". Procura no banco; se não achar (ou estiver vencido),
+ * chama `fetchFn` (Google) e grava o resultado.
  */
 function withTrechoMemoria(mode, originRow, destRow, departureTime, fetchFn) {
-  var cfg = getMemoriaConfig();
-
-  if (cfg.modo === "nao" || memDisabledReason) {
-    memStats.api += 1;
-    return fetchFn();
-  }
-
-  return memBuildKey(mode, originRow, destRow, departureTime, cfg)
-    .then(function (key) {
-      if (cfg.modo === "atualizar") {
-        /* Força nova consulta, mas só uma vez por trecho nesta execução. */
-        return { key: key, hit: memRefreshed[key.chave] ? memSession[key.chave] : null };
-      }
-      if (key.chave in memSession) {
-        return { key: key, hit: memSession[key.chave] };
-      }
-      return memFetchKeys([key.chave], cfg).then(function () {
-        return { key: key, hit: memSession[key.chave] };
-      });
-    })
-    .catch(function (error) {
-      memDisable(error);
-      return { key: null, hit: null };
-    })
-    .then(function (info) {
-      if (info.hit) {
-        memStats.memoria += 1;
-        return Object.assign({}, info.hit, { origemDado: "memoria" });
-      }
-
+  return loadMemoriaConfig().then(function (cfg) {
+    if (!cfg.usar || memDisabledReason) {
       memStats.api += 1;
-      return fetchFn().then(function (raw) {
-        if (info.key && !raw.error) {
-          memSave(info.key, raw);
+      return fetchFn();
+    }
+
+    return memBuildKey(mode, originRow, destRow, departureTime, cfg)
+      .then(function (key) {
+        if (key.chave in memSession) {
+          return { key: key, hit: memSession[key.chave] };
         }
-        return raw;
+        return memFetchKeys([key.chave], cfg).then(function () {
+          return { key: key, hit: memSession[key.chave] };
+        });
+      })
+      .catch(function (error) {
+        memDisable(error);
+        return { key: null, hit: null };
+      })
+      .then(function (info) {
+        if (info.hit) {
+          memStats.memoria += 1;
+          return Object.assign({}, info.hit, { origemDado: "memoria" });
+        }
+
+        memStats.api += 1;
+        return fetchFn().then(function (raw) {
+          if (info.key && !raw.error) {
+            memSave(info.key, raw);
+          }
+          return raw;
+        });
       });
-    });
+  });
 }
 
 /**
  * Antes de confirmar o cálculo: quantos trechos distintos já estão no banco e
- * quantos precisariam de chamada paga. Só dá para saber de antemão quando o
- * horário não faz parte da chave (com "separar por horário", o relógio
- * simulado define a chave durante o cálculo).
+ * quantos precisariam de chamada paga. Não dá para saber de antemão se a regra
+ * "separar por horário" for ligada no banco (o relógio define a chave).
  */
 function preloadMemoria(jobs) {
-  var cfg = getMemoriaConfig();
   var legs = [];
 
   jobs.forEach(function (job) {
@@ -302,44 +278,39 @@ function preloadMemoria(jobs) {
 
   var unknown = { totalTrechos: legs.length, distintos: null, naMemoria: null, aConsultar: null };
 
-  if (cfg.modo === "nao" || memDisabledReason) {
-    return Promise.resolve(unknown);
-  }
-  if (cfg.porHorario === "sim" && jobs.some(function (job) { return !isMotorizado(job.sector); })) {
-    return Promise.resolve(unknown);
-  }
-
-  return Promise.all(
-    legs.map(function (leg) {
-      return memBuildKey(leg[0], leg[1], leg[2], null, cfg).catch(function () {
-        return null;
-      });
-    })
-  )
-    .then(function (keys) {
-      var unique = {};
-      keys.forEach(function (key) {
-        if (key) {
-          unique[key.chave] = true;
-        }
-      });
-      var chaves = Object.keys(unique);
-
-      if (cfg.modo === "atualizar") {
-        return { totalTrechos: legs.length, distintos: chaves.length, naMemoria: 0, aConsultar: chaves.length };
-      }
-
-      return memFetchKeys(chaves, cfg).then(function () {
-        var hits = chaves.filter(function (chave) {
-          return memSession[chave];
-        }).length;
-        return { totalTrechos: legs.length, distintos: chaves.length, naMemoria: hits, aConsultar: chaves.length - hits };
-      });
-    })
-    .catch(function (error) {
-      memDisable(error);
+  return loadMemoriaConfig().then(function (cfg) {
+    if (!cfg.usar || memDisabledReason || cfg.porHorario) {
       return unknown;
-    });
+    }
+
+    return Promise.all(
+      legs.map(function (leg) {
+        return memBuildKey(leg[0], leg[1], leg[2], null, cfg).catch(function () {
+          return null;
+        });
+      })
+    )
+      .then(function (keys) {
+        var unique = {};
+        keys.forEach(function (key) {
+          if (key) {
+            unique[key.chave] = true;
+          }
+        });
+        var chaves = Object.keys(unique);
+
+        return memFetchKeys(chaves, cfg).then(function () {
+          var hits = chaves.filter(function (chave) {
+            return memSession[chave];
+          }).length;
+          return { totalTrechos: legs.length, distintos: chaves.length, naMemoria: hits, aConsultar: chaves.length - hits };
+        });
+      })
+      .catch(function (error) {
+        memDisable(error);
+        return unknown;
+      });
+  });
 }
 
 function memSummaryText() {

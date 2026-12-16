@@ -77,33 +77,6 @@
         <input type="number" id="mob-km-rate" class="text-input" min="0" step="0.01" placeholder="Ex: 0.80" />
         <p class="field-hint">Usado para estimar o custo de quem roda de moto/carro próprio (perfil Hunter). Deixe em branco para não calcular custo, só distância/tempo.</p>
       </div>
-      <div class="form-field">
-        <label for="mob-mem-modo">Memória de trechos</label>
-        <select id="mob-mem-modo" class="text-input">
-          <option value="usar">Usar o banco antes da API</option>
-          <option value="atualizar">Consultar a API e atualizar o banco</option>
-          <option value="nao">Não usar (sempre a API)</option>
-        </select>
-        <p class="field-hint">Trecho já pesquisado vem do banco, sem nova chamada paga ao Google.</p>
-      </div>
-      <div class="form-field">
-        <label for="mob-mem-casas">Precisão de latitude/longitude (casas decimais)</label>
-        <input type="number" id="mob-mem-casas" class="text-input" min="3" max="7" step="1" value="5" />
-        <p class="field-hint">Origem e destino iguais nessa precisão reaproveitam o resultado. 5 ≈ 1 m, 4 ≈ 11 m, 3 ≈ 110 m.</p>
-      </div>
-      <div class="form-field">
-        <label for="mob-mem-validade">Validade da memória (dias)</label>
-        <input type="number" id="mob-mem-validade" class="text-input" min="0" step="1" value="90" />
-        <p class="field-hint">Depois desse prazo o trecho é consultado de novo (linhas e tarifas mudam). 0 = não vence.</p>
-      </div>
-      <div class="form-field">
-        <label for="mob-mem-horario">Separar por horário de partida (VT)</label>
-        <select id="mob-mem-horario" class="text-input">
-          <option value="nao">Não</option>
-          <option value="sim">Sim</option>
-        </select>
-        <p class="field-hint">"Sim" também exige mesma hora e tipo de dia (útil/sábado); gera mais chamadas.</p>
-      </div>
     </div>
 
     <div id="mob-empty" class="empty-state">
