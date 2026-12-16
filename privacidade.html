@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Política de Privacidade</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    [hidden] { display: none !important; }
+    .policy { max-width: 820px; margin: 0 auto; padding: 0 16px 40px; line-height: 1.55; }
+    .policy h2 { margin: 28px 0 8px; font-size: 18px; }
+    .policy table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+    .policy th, .policy td { border: 1px solid #d6d6de; padding: 6px 8px; text-align: left; vertical-align: top; }
+    .policy-todo { background: #fff4d6; border: 1px solid #e0b400; border-radius: 6px; padding: 8px 10px; margin: 12px 0; }
+    .policy-accept { border: 1px solid #1b1fd6; border-radius: 8px; padding: 14px; margin: 20px 0; background: #f4f5ff; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+  </header>
+
+  <div class="page-header">
+    <h1>Política de Privacidade</h1>
+    <p>Versão <span id="pol-versao"></span> &middot; como o sistema trata dados pessoais, conforme a Lei nº 13.709/2018 (LGPD).</p>
+  </div>
+
+  <main class="policy">
+    <div id="pol-todo" class="policy-todo" hidden>
+      <strong>Atenção, administrador:</strong> preencha os dados do controlador e do encarregado (trechos entre
+      colchetes) no começo de <code>js/privacidade.js</code> e peça uma revisão jurídica antes de colocar este
+      texto em uso.
+    </div>
+
+    <div id="pol-aceite" class="policy-accept" hidden>
+      <p><strong>Para continuar, confirme que leu esta política.</strong></p>
+      <label><input type="checkbox" id="pol-check" /> Li e estou ciente desta Política de Privacidade.</label>
+      <p><button type="button" id="pol-btn" class="btn btn-primary" disabled>Continuar</button></p>
+      <div id="pol-msg" class="alert" hidden></div>
+    </div>
+
+    <h2>1. Quem é o controlador</h2>
+    <p>
+      <span data-pol="controlador"></span>, CNPJ <span data-pol="cnpj"></span> (“EVER”), decide como os dados
+      tratados neste sistema são usados. O encarregado pelo tratamento de dados pessoais (art. 41) é
+      <span data-pol="encarregado"></span>, contato: <span data-pol="contato"></span>.
+    </p>
+
+    <h2>2. Que dados são tratados e para quê</h2>
+    <table>
+      <thead><tr><th>Dados</th><th>De quem</th><th>Finalidade</th><th>Base legal (art. 7º)</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Nome, e-mail, perfil, grupo, restrição de cliente, data e hora de acessos e ações</td>
+          <td>Usuários do sistema</td>
+          <td>Controlar quem pode entrar, aplicar permissões e manter a segurança (trilha de auditoria)</td>
+          <td>Execução de contrato / legítimo interesse (V e IX)</td>
+        </tr>
+        <tr>
+          <td>Código, nome, cidade/UF, <strong>endereço residencial e coordenadas</strong>, tipo de contrato e modal</td>
+          <td>Colaboradores de campo</td>
+          <td>Alocar cada colaborador ao setor e à rota mais próximos de onde mora</td>
+          <td>Execução de contrato / legítimo interesse (V e IX)</td>
+        </tr>
+        <tr>
+          <td>Código, nome, endereço, CNPJ e coordenadas dos pontos de venda</td>
+          <td>Clientes (empresas); pode incluir pessoa física em microempresas</td>
+          <td>Setorizar e roteirizar as visitas</td>
+          <td>Execução de contrato / legítimo interesse (V e IX)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>O sistema não trata dados pessoais sensíveis (art. 5º, II) e não usa dados para decisões automatizadas sobre pessoas.</p>
+
+    <h2>3. Com quem os dados são compartilhados</h2>
+    <p>Para funcionar, o sistema usa provedores (operadores). Eles recebem apenas o necessário:</p>
+    <table>
+      <thead><tr><th>Provedor</th><th>O que recebe</th><th>Para quê</th></tr></thead>
+      <tbody>
+        <tr><td>Supabase</td><td>Todos os dados do sistema, criptografados em trânsito e em repouso</td><td>Banco de dados e login</td></tr>
+        <tr><td>GitHub (Pages)</td><td>Nenhum dado de estudos; só o código do site</td><td>Hospedagem do site</td></tr>
+        <tr><td>Google (Routes API)</td><td>Coordenadas de origem e destino de trajetos</td><td>Tempo e tarifa de deslocamento (Mobilidade)</td></tr>
+        <tr><td>OpenStreetMap (Nominatim)</td><td>Endereços digitados ou importados</td><td>Descobrir coordenadas (geocodificação)</td></tr>
+        <tr><td>OSRM e CARTO</td><td>Coordenadas dos trajetos e o endereço IP de quem usa o mapa</td><td>Traçado de rotas e imagens do mapa</td></tr>
+        <tr><td>jsDelivr e unpkg</td><td>Endereço IP de quem abre o sistema</td><td>Entrega de bibliotecas do site</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Alguns desses provedores ficam fora do Brasil, o que caracteriza transferência internacional (art. 33).
+      Ela ocorre com base nas garantias contratuais dos provedores e na necessidade de execução do serviço.
+    </p>
+
+    <h2>4. Links externos</h2>
+    <p>
+      O link externo de um mapa mostra uma cópia do estudo, somente para leitura, a quem tiver o endereço, até ele
+      expirar ou ser revogado. Para proteger os colaboradores, essa cópia <strong>não inclui endereço residencial
+      nem coordenadas de colaboradores</strong>.
+    </p>
+
+    <h2>5. Por quanto tempo guardamos</h2>
+    <table>
+      <thead><tr><th>Dado</th><th>Prazo</th></tr></thead>
+      <tbody>
+        <tr><td>Estudos ativos</td><td>Enquanto durar o projeto do cliente</td></tr>
+        <tr><td>Estudos na lixeira</td><td>30 dias; depois são apagados definitivamente na limpeza periódica feita pelo administrador</td></tr>
+        <tr><td>Links externos</td><td>Até 7 dias (máximo 90); os vencidos são apagados na limpeza periódica</td></tr>
+        <tr><td>Trilha de auditoria</td><td>12 meses, apagada na limpeza periódica</td></tr>
+        <tr><td>Conta de usuário</td><td>Até o acesso ser excluído ou o vínculo com a EVER terminar</td></tr>
+      </tbody>
+    </table>
+
+    <h2>6. Seus direitos (art. 18)</h2>
+    <p>
+      Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, eliminação,
+      portabilidade e informação sobre compartilhamento, além de revogar consentimentos e se opor a um tratamento.
+      Envie o pedido ao encarregado (<span data-pol="contato"></span>). A resposta segue os prazos da LGPD.
+    </p>
+
+    <h2>7. Como protegemos os dados</h2>
+    <ul>
+      <li>Conexão criptografada (HTTPS) em todo o acesso ao site e ao banco.</li>
+      <li>Login individual por e-mail e senha; só e-mails cadastrados por um administrador entram.</li>
+      <li>Permissões por perfil e restrição por cliente aplicadas no próprio banco de dados.</li>
+      <li>Sessão encerrada automaticamente após 30 minutos sem uso.</li>
+      <li>Trilha de auditoria das ações sensíveis, sem copiar o conteúdo das planilhas.</li>
+      <li>Bibliotecas de terceiros fixadas por versão e verificadas por assinatura (integridade).</li>
+      <li>Links externos com identificador e token aleatórios, validade curta e possibilidade de revogação.</li>
+    </ul>
+
+    <h2>8. Incidentes de segurança</h2>
+    <p>
+      Se houver incidente que possa causar risco ou dano relevante aos titulares, a EVER avisará a Autoridade
+      Nacional de Proteção de Dados e os titulares afetados, nos termos do art. 48 da LGPD.
+    </p>
+
+    <h2>9. Mudanças nesta política</h2>
+    <p>
+      Quando o texto mudar, a versão acima muda e o sistema pede uma nova confirmação no próximo acesso.
+    </p>
+
+    <p><a href="index.html">Voltar ao sistema</a></p>
+  </main>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/privacidade.js"></script>
+</body>
+</html>

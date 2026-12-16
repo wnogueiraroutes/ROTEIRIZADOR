@@ -21,6 +21,9 @@ document.addEventListener("DOMContentLoaded", function () {
   document.getElementById("login-form").addEventListener("submit", onSubmit);
 
   var reason = new URLSearchParams(window.location.search).get("motivo");
+  if (reason === "inatividade") {
+    showMessage("Sua sessão foi encerrada por inatividade. Entre novamente.", "error");
+  }
   if (reason === "sem-acesso") {
     var detail = "";
     try {

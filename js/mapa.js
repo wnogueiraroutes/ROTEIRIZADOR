@@ -249,11 +249,28 @@ function buildShareSnapshot(study) {
     client: study.client,
     rows: study.rows,
     sectors: study.sectors || [],
-    employees: study.employees || [],
+    employees: minimizeEmployeesForShare(study.employees || []),
     routingDiasAtivos: study.routingDiasAtivos,
     routingHorasPorDia: study.routingHorasPorDia,
     generatedAt: new Date().toISOString()
   };
+}
+
+/**
+ * LGPD (minimização): o link externo é aberto por quem não tem login, então
+ * a cópia NÃO leva o endereço residencial nem as coordenadas dos colaboradores.
+ * Consequência no link: os pinos "casa" dos colaboradores não aparecem; nome,
+ * cidade, contrato e modal continuam visíveis.
+ */
+function minimizeEmployeesForShare(employees) {
+  return employees.map(function (employee) {
+    var copy = Object.assign({}, employee);
+    delete copy.LOGRADOURO;
+    delete copy.BAIRRO;
+    delete copy.LATITUDE;
+    delete copy.LONGITUDE;
+    return copy;
+  });
 }
 
 function runGerarLinkClick() {

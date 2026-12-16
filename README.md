@@ -45,6 +45,22 @@ O sistema é HTML, CSS e JavaScript puro, sem etapa de build. Os dados ficam no 
 
 Abra `migrar-dados.html` **pelo mesmo endereço que você usava antes** (o arquivo direto, `file://`, ou `http://localhost:3000`), entre com a sua conta e clique em **Enviar para o Supabase**. Rodar de novo não duplica estudos. Se os dados estiverem em outro endereço, use o backup `.json` da mesma tela.
 
+## Segurança e LGPD
+
+Depois do `schema.sql`, rode também `supabase/lgpd.sql` (SQL Editor). Ele cria a trilha de auditoria, o registro de ciência da política e as funções de direitos do titular e de retenção.
+
+| Recurso | Onde |
+|---|---|
+| Cadeado (HTTPS) | GitHub Pages: Settings > Pages > **Enforce HTTPS** marcado |
+| Política de Privacidade (preencha os dados do controlador em `js/privacidade.js`) | `privacidade.html` |
+| Ciência obrigatória da política, por versão | `EVER_POLICY_VERSION` em `js/auth.js` |
+| Sessão encerrada após 30 min sem uso | `EVER_IDLE_MINUTES` em `js/auth.js` |
+| Direitos do titular, limpeza por prazo e auditoria | Tela **Acessos** |
+| Link externo sem endereço/coordenadas de colaboradores | `minimizeEmployeesForShare` em `js/mapa.js` |
+| Mapa de dados, checklist de painéis, rotinas e plano de incidentes | [docs/LGPD.md](docs/LGPD.md) |
+
+Ao trocar uma biblioteca de CDN, recalcule o hash `integrity` da tag. Uma versão nova sem o hash novo é bloqueada pelo navegador.
+
 ## Dando acesso a outras pessoas
 
 1. Entre como Admin e abra **Acessos**.

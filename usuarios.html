@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EVER | Gerenciador de Acessos</title>
 
@@ -107,13 +109,46 @@
     <div class="table-wrap">
       <table class="data-table" id="links-table"></table>
     </div>
+
+    <h2 style="margin:32px 0 8px;">LGPD: direitos do titular de colaboradores</h2>
+    <p class="field-hint">
+      Colaboradores de campo aparecem dentro dos estudos (nome, endereço residencial, coordenadas). Para atender
+      um pedido do titular, busque por nome ou código, exporte o que foi encontrado e, se for o caso, anonimize.
+      Anonimizar apaga nome, endereço e coordenadas dos registros marcados e não pode ser desfeito.
+    </p>
+    <div style="display:flex;gap:6px;max-width:520px;">
+      <input type="text" id="lgpd-busca" class="text-input" placeholder="Nome ou código (mín. 3 caracteres)" />
+      <button type="button" id="lgpd-btn-buscar" class="btn btn-secondary">Buscar</button>
+    </div>
+    <div id="lgpd-message" class="alert" hidden></div>
+    <div class="table-wrap">
+      <table class="data-table" id="lgpd-table"></table>
+    </div>
+    <div id="lgpd-acoes" style="margin-top:8px;" hidden>
+      <button type="button" id="lgpd-btn-exportar" class="btn btn-secondary">Exportar resultado (JSON)</button>
+      <button type="button" id="lgpd-btn-anonimizar" class="btn btn-secondary">Anonimizar marcados</button>
+    </div>
+
+    <h2 style="margin:32px 0 8px;">LGPD: retenção de dados</h2>
+    <p class="field-hint">
+      Apaga definitivamente estudos que estão na lixeira há mais de 30 dias, links externos vencidos e registros de
+      auditoria com mais de 12 meses (prazos da Política de Privacidade). Rode periodicamente, por exemplo uma vez por mês.
+    </p>
+    <button type="button" id="lgpd-btn-limpeza" class="btn btn-secondary">Executar limpeza de dados</button>
+    <div id="limpeza-message" class="alert" hidden></div>
+
+    <h2 style="margin:32px 0 8px;">Auditoria (últimas 100 ações)</h2>
+    <div id="audit-empty" class="empty-state" hidden>Nenhuma ação registrada ainda.</div>
+    <div class="table-wrap">
+      <table class="data-table" id="audit-table"></table>
+    </div>
   </div>
 
   <footer class="footer">
-    EVER &middot; Sistema de Roteirização
+    EVER &middot; Sistema de Roteirização &middot; <a href="privacidade.html">Política de Privacidade</a>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
   <script src="js/supabase-config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/db.js"></script>

@@ -31,6 +31,13 @@ var sb = EVER_CONFIGURED
 
 var currentAccess = null;
 
+/* Versão da Política de Privacidade (privacidade.html). Ao publicar um texto novo,
+   mude este valor: todos precisarão tomar ciência de novo no próximo acesso. */
+var EVER_POLICY_VERSION = "2026-12";
+
+/* Minutos sem interação até a sessão ser encerrada automaticamente. */
+var EVER_IDLE_MINUTES = 30;
+
 function everPageName() {
   var parts = window.location.pathname.split("/");
   return parts[parts.length - 1] || "index.html";
@@ -38,7 +45,7 @@ function everPageName() {
 
 function everIsPublicPage() {
   var page = everPageName();
-  if (page === "login.html") {
+  if (page === "login.html" || page === "privacidade.html") {
     return true;
   }
   var params = new URLSearchParams(window.location.search);
@@ -112,12 +119,59 @@ if (!EVER_CONFIGURED) {
           return everNever();
         }
 
-        currentAccess = access;
-        document.documentElement.style.visibility = "visible";
-        everWhenDomReady(everDecorateTopbar);
-        return access;
+        /* LGPD: exige a ciência da política vigente antes de usar o sistema. */
+        return sb
+          .from("aceites_privacidade")
+          .select("id")
+          .eq("user_id", session.user.id)
+          .eq("versao", EVER_POLICY_VERSION)
+          .maybeSingle()
+          .then(function (accepted) {
+            if (!accepted.error && !accepted.data) {
+              var back = everPageName() + window.location.search;
+              window.location.replace("privacidade.html?aceite=1&volta=" + encodeURIComponent(back));
+              return everNever();
+            }
+            if (accepted.error) {
+              console.error("Não foi possível verificar o aceite da política:", accepted.error.message);
+            }
+
+            currentAccess = access;
+            document.documentElement.style.visibility = "visible";
+            everWhenDomReady(everDecorateTopbar);
+            everStartIdleTimer();
+            return access;
+          });
       });
   });
+}
+
+/** Encerra a sessão depois de EVER_IDLE_MINUTES sem nenhuma interação (teclado, mouse, toque). */
+function everStartIdleTimer() {
+  var timer = null;
+  var lastReset = 0;
+
+  function expire() {
+    sb.auth.signOut().then(function () {
+      everGoToLogin("inatividade");
+    });
+  }
+
+  function reset() {
+    var now = Date.now();
+    if (now - lastReset < 5000) {
+      return; // evita reagendar a cada movimento do mouse
+    }
+    lastReset = now;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(expire, EVER_IDLE_MINUTES * 60 * 1000);
+  }
+
+  ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach(function (name) {
+    window.addEventListener(name, reset, { passive: true });
+  });
+  lastReset = 0;
+  reset();
 }
 
 function everWhenDomReady(callback) {
@@ -164,7 +218,12 @@ function everDecorateTopbar() {
     });
   });
 
+  var privacy = document.createElement("a");
+  privacy.href = "privacidade.html";
+  privacy.textContent = "Privacidade";
+
   box.appendChild(label);
+  box.appendChild(privacy);
   box.appendChild(button);
   topbar.appendChild(box);
 }

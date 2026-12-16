@@ -33,6 +33,8 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   renderUsersTable();
   renderLinksTable();
+  renderAuditTable();
+  initLgpdTools();
 });
 
 /** Endereço público do sistema (a pasta onde este arquivo está, com login.html). */
@@ -176,6 +178,7 @@ function drawUsersTable() {
       "<td>" + (item.ultimo_login ? new Date(item.ultimo_login).toLocaleString("pt-BR") : "—") + "</td>" +
       "<td>" +
       '<button class="link-open" data-action="convite" data-id="' + item.id + '">Copiar convite</button> ' +
+      '<button class="link-open" data-action="exportar" data-id="' + item.id + '">Exportar dados</button> ' +
       (isMe
         ? ""
         : '<button class="link-open" data-action="ativo" data-id="' + item.id + '">' + (item.ativo ? "Desativar" : "Ativar") + "</button> " +
@@ -226,10 +229,24 @@ function handleRowAction(element) {
     return;
   }
 
+  if (action === "exportar") {
+    sbRun(function () {
+      return sb.rpc("exportar_dados_titular", { p_email: item.email });
+    })
+      .then(function (data) {
+        downloadJson(data, "dados-" + item.email.replace(/[^\w.-]/g, "_") + ".json");
+        renderAuditTable();
+      })
+      .catch(function (error) {
+        showMessage("Não foi possível exportar: " + error.message, "error");
+      });
+    return;
+  }
+
   if (action === "excluir") {
-    if (window.confirm("Excluir o acesso de " + item.email + "? A pessoa perde o acesso imediatamente.")) {
+    if (window.confirm("Excluir o acesso e a conta de " + item.email + "? A pessoa perde o acesso imediatamente e a conta é apagada.")) {
       sbRun(function () {
-        return sb.from("acessos").delete().eq("id", item.id);
+        return sb.rpc("excluir_titular", { p_acesso_id: item.id });
       })
         .then(renderUsersTable)
         .catch(function (error) {
@@ -296,6 +313,159 @@ function renderLinksTable() {
     .catch(function (error) {
       console.error("Error loading links:", error);
     });
+}
+
+/* ---------- LGPD: direitos do titular, retenção e auditoria ---------- */
+
+var lgpdResults = [];
+
+function initLgpdTools() {
+  document.getElementById("lgpd-btn-buscar").addEventListener("click", searchEmployees);
+  document.getElementById("lgpd-busca").addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      searchEmployees();
+    }
+  });
+  document.getElementById("lgpd-btn-exportar").addEventListener("click", function () {
+    downloadJson({ gerado_em: new Date().toISOString(), colaboradores: lgpdResults }, "colaboradores-titular.json");
+  });
+  document.getElementById("lgpd-btn-anonimizar").addEventListener("click", anonymizeSelected);
+  document.getElementById("lgpd-btn-limpeza").addEventListener("click", runRetentionCleanup);
+}
+
+function showBox(id, text, type) {
+  var box = document.getElementById(id);
+  box.hidden = !text;
+  box.textContent = text || "";
+  box.className = "alert " + (type === "error" ? "alert-error" : "alert-success");
+}
+
+function searchEmployees() {
+  var term = document.getElementById("lgpd-busca").value.trim();
+  showBox("lgpd-message", "");
+
+  sbRun(function () {
+    return sb.rpc("buscar_colaboradores", { p_termo: term });
+  })
+    .then(function (rows) {
+      lgpdResults = rows || [];
+      var table = document.getElementById("lgpd-table");
+      document.getElementById("lgpd-acoes").hidden = lgpdResults.length === 0;
+
+      if (lgpdResults.length === 0) {
+        table.innerHTML = "";
+        showBox("lgpd-message", "Nenhum colaborador encontrado.", "success");
+        return;
+      }
+
+      table.innerHTML =
+        "<thead><tr><th></th><th>Nome</th><th>Código</th><th>Cidade/UF</th><th>Endereço</th><th>Estudo</th><th>Cliente</th></tr></thead><tbody>" +
+        lgpdResults.map(function (row) {
+          return (
+            '<tr><td><input type="checkbox" class="lgpd-check" data-id="' + row.id + '" /></td>' +
+            "<td>" + escapeHtml(row.nome) + "</td>" +
+            "<td>" + escapeHtml(row.codigo || "—") + "</td>" +
+            "<td>" + escapeHtml((row.cidade || "—") + "/" + (row.uf || "—")) + "</td>" +
+            "<td>" + escapeHtml([row.logradouro, row.bairro].filter(Boolean).join(", ") || "—") + "</td>" +
+            "<td>" + escapeHtml(row.estudo || "—") + "</td>" +
+            "<td>" + escapeHtml(row.cliente || "—") + "</td></tr>"
+          );
+        }).join("") +
+        "</tbody>";
+    })
+    .catch(function (error) {
+      showBox("lgpd-message", "Erro na busca: " + error.message, "error");
+    });
+}
+
+function anonymizeSelected() {
+  var ids = Array.prototype.map.call(document.querySelectorAll(".lgpd-check:checked"), function (box) {
+    return Number(box.dataset.id);
+  });
+  if (ids.length === 0) {
+    showBox("lgpd-message", "Marque ao menos um registro.", "error");
+    return;
+  }
+  if (!window.confirm("Anonimizar " + ids.length + " registro(s)? Nome, endereço e coordenadas serão apagados e isso NÃO pode ser desfeito.")) {
+    return;
+  }
+
+  sbRun(function () {
+    return sb.rpc("anonimizar_colaboradores", { p_ids: ids });
+  })
+    .then(function (total) {
+      showBox("lgpd-message", total + " registro(s) anonimizado(s).", "success");
+      document.getElementById("lgpd-table").innerHTML = "";
+      document.getElementById("lgpd-acoes").hidden = true;
+      lgpdResults = [];
+      renderAuditTable();
+    })
+    .catch(function (error) {
+      showBox("lgpd-message", "Não foi possível anonimizar: " + error.message, "error");
+    });
+}
+
+function runRetentionCleanup() {
+  if (!window.confirm("Apagar definitivamente estudos na lixeira há mais de 30 dias, links vencidos e auditoria com mais de 12 meses?")) {
+    return;
+  }
+  sbRun(function () {
+    return sb.rpc("manutencao_lgpd", { p_dias_lixeira: 30, p_meses_auditoria: 12 });
+  })
+    .then(function (result) {
+      showBox(
+        "limpeza-message",
+        "Limpeza concluída: " + result.estudos_apagados + " estudo(s), " + result.links_apagados +
+          " link(s) e " + result.auditoria_apagada + " registro(s) de auditoria apagados.",
+        "success"
+      );
+      renderLinksTable();
+      renderAuditTable();
+    })
+    .catch(function (error) {
+      showBox("limpeza-message", "Erro na limpeza: " + error.message, "error");
+    });
+}
+
+function renderAuditTable() {
+  sbRun(function () {
+    return sb.from("auditoria").select("*").order("em", { ascending: false }).limit(100);
+  })
+    .then(function (rows) {
+      var table = document.getElementById("audit-table");
+      document.getElementById("audit-empty").hidden = rows.length > 0;
+      if (rows.length === 0) {
+        table.innerHTML = "";
+        return;
+      }
+      table.innerHTML =
+        "<thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Tabela</th><th>Detalhes</th></tr></thead><tbody>" +
+        rows.map(function (row) {
+          return (
+            "<tr><td>" + new Date(row.em).toLocaleString("pt-BR") + "</td>" +
+            "<td>" + escapeHtml(row.email || "sistema") + "</td>" +
+            "<td>" + escapeHtml(row.acao) + "</td>" +
+            "<td>" + escapeHtml(row.tabela) + "</td>" +
+            "<td>" + escapeHtml(row.detalhes ? JSON.stringify(row.detalhes) : "—") + "</td></tr>"
+          );
+        }).join("") +
+        "</tbody>";
+    })
+    .catch(function (error) {
+      console.error("Error loading auditoria:", error);
+    });
+}
+
+function downloadJson(data, fileName) {
+  var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 /* ---------- Helpers ---------- */
