@@ -416,6 +416,9 @@ function fetchTransitFromGoogle(originRow, destRow, departureTime) {
         var message =
           (result.data && result.data.error && result.data.error.message) ||
           "Nenhuma rota de transporte público encontrada.";
+        if (!result.ok) {
+          noteGoogleRefusal(message);
+        }
         return { mode: "TRANSIT", lines: [], fareValue: null, fareCurrency: null, fareSource: null, durationMin: null, distanceKm: null, error: message };
       }
 
@@ -530,6 +533,9 @@ function fetchTwoWheelerFromGoogle(originRow, destRow) {
         var message =
           (result.data && result.data.error && result.data.error.message) ||
           "Nenhuma rota de moto encontrada.";
+        if (!result.ok) {
+          noteGoogleRefusal(message);
+        }
         return { mode: "TWO_WHEELER", lines: [], durationMin: null, distanceKm: null, error: message };
       }
 
@@ -807,6 +813,7 @@ function runCalcularMobilidade() {
 
   /* Antes de confirmar, consulta a memória para dizer quantas chamadas serão realmente pagas. */
   memResetStats();
+  googleRefusals = { total: 0, message: "" };
   var calcButton = document.getElementById("mob-calcular-btn");
   calcButton.disabled = true;
 
@@ -961,11 +968,28 @@ function runCalcularMobilidade() {
   });
 }
 
+/* Recusas do Google (chave, faturamento, cota...) não podem ficar escondidas atrás da tarifa estimada. */
+var googleRefusals = { total: 0, message: "" };
+
+function noteGoogleRefusal(message) {
+  googleRefusals.total += 1;
+  googleRefusals.message = message;
+}
+
 /** Mostra quantos trechos vieram do banco e quantos foram pagos ao Google. */
 function showMemoriaSummary() {
   var box = document.getElementById("mob-mem-resumo");
   box.textContent = memSummaryText();
   box.hidden = false;
+
+  if (googleRefusals.total > 0) {
+    showAlert(
+      "O Google recusou " + googleRefusals.total + " consulta(s): \"" + googleRefusals.message + "\". " +
+      "Por isso não há linhas de ônibus nesses trechos, os valores são só estimativas da planilha de tarifas " +
+      "e nada foi salvo na memória. Verifique a chave no Google Cloud Console.",
+      "error"
+    );
+  }
 }
 
 function finishCalculo(jobs, legCount) {
