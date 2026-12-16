@@ -2316,3 +2316,252 @@ body > .footer {
     gap: 10px;
   }
 }
+
+/* ---------- Celular e tablet ----------
+   Só vale em telas de até 1024px (e em telas de toque); no computador nada muda. */
+
+/* Sem mouse não existe "passar por cima": o lápis de edição fica sempre visível. */
+@media (hover: none) {
+  .editable-table td .cell-edit {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1024px) {
+  /* Menu: marca em cima, itens em uma faixa que desliza para os lados. */
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+
+  .topbar nav {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .nav-menu {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+  }
+
+  .nav-link {
+    padding: 7px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .page-header {
+    padding: 18px 14px 0;
+  }
+
+  .page-header h1 {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+
+  .section-full {
+    padding: 0 12px 40px;
+  }
+
+  .section {
+    padding: 0 14px 32px;
+  }
+
+  .tabs {
+    padding: 0 14px;
+    overflow-x: auto;
+  }
+
+  .tab-button {
+    white-space: nowrap;
+  }
+
+  .tab-panel {
+    padding: 16px 12px 40px;
+  }
+
+  .action-bar {
+    padding: 0 14px;
+  }
+
+  .form-card {
+    padding: 16px;
+  }
+
+  .form-inline {
+    grid-template-columns: 1fr;
+  }
+
+  .footer {
+    padding: 14px;
+  }
+
+  /* Tabelas mantêm colunas legíveis e rolam para o lado. */
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-fit {
+    table-layout: auto;
+  }
+
+  .table-fit th,
+  .table-fit td {
+    white-space: nowrap;
+  }
+
+  .policy table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  /* Filtros: continuam em uma linha, com largura mínima para dar para ler e tocar. */
+  .report-picker-grid .form-field {
+    flex: 1 0 150px;
+  }
+
+  .report-filter-grid .filter-field {
+    flex: 1 0 92px;
+  }
+
+  .roteiros-controls .form-field {
+    flex: 1 0 100px;
+  }
+
+  .roteiros-controls .btn {
+    flex-shrink: 0;
+  }
+
+  .stat-card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+
+  /* Início: a página passa a rolar, em vez de espremer tudo em uma tela. */
+  body.home-page {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  body.home-page main {
+    overflow: visible;
+  }
+
+  body.home-page .hero {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 20px 14px;
+  }
+
+  body.home-page .hero h1 {
+    font-size: 24px;
+  }
+
+  body.home-page .hero-map-wrap,
+  body.home-page #hero-map {
+    height: 280px;
+  }
+
+  body.home-page .card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  body.home-page .section {
+    padding: 0 14px 20px;
+  }
+
+  .hero-actions {
+    flex-wrap: wrap;
+  }
+
+  body.mapa-page {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .mapa-sidebar {
+    flex-basis: 240px;
+    width: 240px;
+  }
+
+  .mapa-sidebar.is-collapsed {
+    flex-basis: 44px;
+    width: 44px;
+  }
+
+  /* Painéis Resumo/Roteiros ocupam a tela inteira (fecham no ✕). */
+  .resumo-panel,
+  .mapa-body .resumo-panel {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .resumo-panel.is-open,
+  .mapa-body .resumo-panel.is-open {
+    z-index: 1300;
+  }
+
+  .resumo-panel-body {
+    overflow: auto;
+  }
+
+  .resumo-panel-body .table-wrap {
+    flex: 1 0 320px;
+  }
+
+  .panel-resizer {
+    display: none;
+  }
+
+  .route-summary {
+    max-width: calc(100% - 28px);
+  }
+}
+
+@media (max-width: 760px) {
+  .brand-tagline {
+    font-size: 12px;
+  }
+
+  /* Mapa: menu lateral passa para cima do mapa; ☰ recolhe. */
+  .mapa-layout:not([hidden]) {
+    flex-direction: column;
+  }
+
+  .mapa-sidebar {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: 38%;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .mapa-sidebar.is-collapsed {
+    flex: 0 0 44px;
+    width: 100%;
+    height: 44px;
+  }
+
+  .mapa-main {
+    min-height: 0;
+  }
+
+  /* Fonte de 16px evita o zoom automático do iPhone ao tocar em um campo. */
+  .text-input,
+  .filter-input,
+  .filter-select,
+  .report-picker-grid .text-input,
+  .report-filter-grid .text-input,
+  .roteiros-controls .text-input,
+  .filter-toolbar .form-field .text-input,
+  .mapa-toolbar .toolbar-input {
+    font-size: 16px;
+  }
+}
