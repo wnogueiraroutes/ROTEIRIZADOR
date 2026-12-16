@@ -15,6 +15,50 @@
 
 var UNASSIGNED_PIN_COLOR = "#515151";
 
+/* Quanto um setor pode passar da carga máxima para encaixar uma loja. */
+var MARGEM_ENCAIXE = 0.05;
+
+/**
+ * Divisão de uma seleção em `quantidade` setores. Cada um fica em torno de
+ * total ÷ quantidade e nunca passa da carga máxima + 5%; só passa quando foram
+ * pedidos menos setores do que o total exige. O que ficar abaixo da carga
+ * mínima é encaixado nos vizinhos que tiverem espaço.
+ */
+function dividirSelecao(rows, quantidade, params) {
+  var total = rows.reduce(function (soma, row) { return soma + computeWeeklyHours(row); }, 0);
+  var teto = Math.max(params.maxFullTime, total / quantidade) * (1 + MARGEM_ENCAIXE);
+  var opcoes = {
+    quantidade: quantidade,
+    peso: computeWeeklyHours,
+    posicao: function (row) { return { lat: row.LATITUDE, lon: row.LONGITUDE }; },
+    regiao: function (row) { return chaveMesorregiao(row.UF, row.CIDADE); },
+    raioKm: params.radiusMotorizado,
+    pesoMax: teto,
+    pesoMinimo: params.minHours
+  };
+
+  var cheios = [];
+  var pequenos = [];
+  formarBlocos(rows, opcoes).forEach(function (bloco) {
+    var horas = bloco.reduce(function (soma, row) { return soma + computeWeeklyHours(row); }, 0);
+    (horas >= params.minHours ? cheios : pequenos).push(bloco);
+  });
+
+  var soltas = [];
+  pequenos.forEach(function (bloco) { soltas = soltas.concat(bloco); });
+  var fora = cheios.length ? absorverSobras(cheios, soltas, opcoes) : soltas;
+
+  /* O que não coube em nenhum vizinho continua nos grupos de origem. */
+  pequenos.forEach(function (bloco) {
+    var resto = bloco.filter(function (row) { return fora.indexOf(row) !== -1; });
+    if (resto.length) {
+      cheios.push(resto);
+    }
+  });
+
+  return { grupos: cheios, teto: teto };
+}
+
 /* Sector color palette, built from the set of colors given by the
    business (red, blue, orange, green, yellow, purple, brown, pink
    families), but reordered by interleaving one color from each family
@@ -1069,6 +1113,8 @@ function runSectorization(rows, params) {
   function montarFase(indices, raioKm) {
     var aceitos = [];
     var sobra = indices;
+    var encaixe = opcoesBlocos(raioKm);
+    encaixe.pesoMax = params.maxFullTime * (1 + MARGEM_ENCAIXE);
     /* As sobras são reagrupadas entre si até não sair mais nenhum bloco com a
        carga mínima: nada que atinja o mínimo pode terminar como "Sem Setor". */
     var formou = true;
@@ -1083,7 +1129,7 @@ function runSectorization(rows, params) {
           resto = resto.concat(bloco);
         }
       });
-      sobra = absorverSobras(aceitos, resto, opcoesBlocos(raioKm));
+      sobra = absorverSobras(aceitos, resto, encaixe);
     }
     return {
       clusters: aceitos.map(function (bloco) {

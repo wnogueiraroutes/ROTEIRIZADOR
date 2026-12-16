@@ -53,7 +53,8 @@ function chaveMesorregiao(uf, cidade) {
 
 function mensagemSetoresExtras(pedidos, criados, raioKm) {
   return "Foram pedidos " + pedidos + " setor(es) e criados " + criados + ": não é possível menos sem " +
-    (raioKm > 0 ? "passar do raio máximo de " + raioKm + " km ou " : "") + "misturar mesorregiões.";
+    "passar do limite de carga" +
+    (raioKm > 0 ? ", do raio máximo de " + raioKm + " km" : "") + " ou misturar mesorregiões.";
 }
 
 var REGIAO_CAMPOS = [

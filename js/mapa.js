@@ -1852,13 +1852,8 @@ function runDividirClick() {
     }
   });
 
-  var groups = formarBlocos(lastSelectedRows, {
-    quantidade: qtd,
-    peso: computeWeeklyHours,
-    posicao: function (row) { return { lat: row.LATITUDE, lon: row.LONGITUDE }; },
-    regiao: function (row) { return chaveMesorregiao(row.UF, row.CIDADE); },
-    raioKm: params.radiusMotorizado
-  });
+  var divisao = dividirSelecao(lastSelectedRows, qtd, params);
+  var groups = divisao.grupos;
 
   var nextNumber = getNextSectorNumber();
   var createdHours = [];
@@ -1937,7 +1932,7 @@ function runDividirClick() {
        separately — conflating them would report a rebalanced split as "off". */
     var balancedTarget = selectionHours / groups.length;
     var overCap = createdHours.filter(function (hours) {
-      return hours > params.maxFullTime + EXACT_DIVISION_DISPLAY_HOURS;
+      return hours > divisao.teto + 0.05;
     }).length;
     var worstDeviation = Math.max.apply(null, createdHours.map(function (hours) {
       return Math.abs(hours - balancedTarget);
@@ -1961,13 +1956,19 @@ function runDividirClick() {
         "mantendo cada um em bloco, dentro do raio e da mesorregião.";
     }
     if (overCap > 0) {
-      message += "\n" + overCap + " setor(es) ficaram acima do teto de " + formatHoursPtBr(params.maxFullTime) + "h.";
+      message += "\n" + overCap + " setor(es) ficaram acima do limite de " + formatHoursPtBr(divisao.teto) + "h.";
     }
   }
 
   var semMinimo = novosSetores.filter(function (s) { return !s.attended; }).length;
   if (semMinimo > 0) {
     message += "\n\n" + semMinimo + " deles ficaram abaixo da carga mínima de " + formatHoursPtBr(params.minHours) + "h e estão como Sem Setor.";
+  }
+
+  var acimaDoMaximo = createdHours.filter(function (hours) { return hours > params.maxFullTime * (1 + MARGEM_ENCAIXE) + 0.05; }).length;
+  if (!exactMode && acimaDoMaximo > 0) {
+    message += "\n\n" + acimaDoMaximo + " setor(es) passam da carga máxima de " + formatHoursPtBr(params.maxFullTime) +
+      "h porque foram pedidos menos setores do que o total da seleção exige.";
   }
 
   if (groups.length !== qtd) {
