@@ -74,8 +74,10 @@
 
       <div class="form-field">
         <label for="study-file">Escolher arquivo</label>
-        <input type="file" id="study-file" class="file-input" accept=".xlsx,.xls,.csv" />
-        <button type="button" id="download-downtrade-template-btn" class="btn btn-secondary" hidden>📥 Baixar modelo (Downtrade)</button>
+        <div class="file-row">
+          <input type="file" id="study-file" class="file-input" accept=".xlsx,.xls,.csv" />
+          <button type="button" id="modelo-lojas-btn" class="icon-btn" title="Baixar modelo de lojas (Operacional)" aria-label="Baixar modelo de lojas (Operacional)">🏬</button>
+        </div>
       </div>
 
       <div id="file-preview" hidden>
@@ -124,6 +126,7 @@
   <script src="js/db.js"></script>
   <script src="js/schema.js"></script>
   <script src="js/downtrade-schema.js"></script>
+  <script src="js/modelos.js"></script>
   <script src="js/clientes.js"></script>
 </body>
 </html>

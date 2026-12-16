@@ -426,6 +426,21 @@ body {
   margin-top: 6px;
 }
 
+/* Campo de arquivo com o botão do modelo ao lado. */
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-row .file-input {
+  min-width: 0;
+}
+
+.file-row .icon-btn {
+  flex-shrink: 0;
+}
+
 /* Collapsible wrapper (native <details>/<summary> — same reliable
    pattern used in the Mapa sidebar) so the registration form only
    takes up screen space when you actually open it. */

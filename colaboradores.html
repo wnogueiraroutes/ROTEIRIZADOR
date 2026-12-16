@@ -40,7 +40,10 @@
     <div class="form-card" id="colab-form-card">
       <div class="form-field">
         <label for="colab-file">Escolher arquivo</label>
-        <input type="file" id="colab-file" class="file-input" accept=".xlsx,.xls,.csv" />
+        <div class="file-row">
+          <input type="file" id="colab-file" class="file-input" accept=".xlsx,.xls,.csv" />
+          <button type="button" id="modelo-colab-btn" class="icon-btn" title="Baixar modelo de colaboradores" aria-label="Baixar modelo de colaboradores">👤</button>
+        </div>
       </div>
 
       <div id="colab-preview" hidden>
@@ -76,6 +79,7 @@
   <script src="js/auth.js"></script>
   <script src="js/db.js"></script>
   <script src="js/schema.js"></script>
+  <script src="js/modelos.js"></script>
   <script src="js/colaboradores.js"></script>
 </body>
 </html>

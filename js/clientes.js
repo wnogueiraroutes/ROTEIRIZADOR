@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", function () {
   initClientField();
   initFileField();
   initSaveButton();
-  initDowntradeTemplateButton();
+  initTemplateButton();
   loadHistory("Operacional", "operacoes-history");
   loadHistory("Comercial", "comercial-history");
   loadHistory("Downtrade", "downtrade-history");
@@ -72,7 +72,9 @@ function initTypeSegmented() {
       options.forEach(function (opt) {
         opt.classList.toggle("is-selected", opt === option);
       });
-      document.getElementById("download-downtrade-template-btn").hidden = selectedType !== "Downtrade";
+      var modeloButton = document.getElementById("modelo-lojas-btn");
+      modeloButton.title = "Baixar modelo de lojas (" + selectedType + ")";
+      modeloButton.setAttribute("aria-label", modeloButton.title);
       parsedStudy = null;
       document.getElementById("study-file").value = "";
       hideFilePreview();
@@ -82,14 +84,9 @@ function initTypeSegmented() {
   });
 }
 
-function initDowntradeTemplateButton() {
-  document.getElementById("download-downtrade-template-btn").addEventListener("click", function () {
-    var headers = DOWNTRADE_PDV_COLUMNS.map(function (col) { return col.label; })
-      .concat(DOWNTRADE_PDV_OPTIONAL_COLUMNS.map(function (col) { return col.label; }));
-    var worksheet = XLSX.utils.aoa_to_sheet([headers]);
-    var workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Downtrade");
-    XLSX.writeFile(workbook, "EVER - Modelo Downtrade.xlsx");
+function initTemplateButton() {
+  document.getElementById("modelo-lojas-btn").addEventListener("click", function () {
+    baixarModeloLojas(selectedType);
   });
 }
 

@@ -61,6 +61,7 @@ function getVendasStudyIdFromUrl() {
    ============================================================ */
 
 function initVendasImportForm() {
+  document.getElementById("modelo-vendas-btn").addEventListener("click", baixarModeloVendas);
   document.getElementById("vendas-study-file").addEventListener("change", handleVendasFileSelected);
   document.getElementById("vendas-study-name").addEventListener("input", validateVendasForm);
   document.getElementById("vendas-save-study-btn").addEventListener("click", saveVendasStudy);

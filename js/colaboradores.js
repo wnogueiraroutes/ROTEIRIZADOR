@@ -63,6 +63,7 @@ function renderHeader(study) {
 /* ---------- Import form ---------- */
 
 function initFileField() {
+  document.getElementById("modelo-colab-btn").addEventListener("click", baixarModeloColaboradores);
   document.getElementById("colab-file").addEventListener("change", handleFileSelected);
   document.getElementById("btn-salvar-colab").addEventListener("click", saveEmployees);
 }

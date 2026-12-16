@@ -47,7 +47,10 @@
 
         <div class="form-field">
           <label for="vendas-study-file">Planilha (.xlsx / .xlsb)</label>
-          <input type="file" id="vendas-study-file" class="file-input" accept=".xlsx,.xls,.xlsb" />
+          <div class="file-row">
+            <input type="file" id="vendas-study-file" class="file-input" accept=".xlsx,.xls,.xlsb" />
+            <button type="button" id="modelo-vendas-btn" class="icon-btn" title="Baixar modelo de Vendas" aria-label="Baixar modelo de Vendas">🏬</button>
+          </div>
           <p class="field-hint">Aba "Pontos de Venda" é obrigatória. Abas "Rota" e "Colaborador" são opcionais.</p>
         </div>
 
@@ -217,6 +220,7 @@
   <script src="js/vendas-sectorization.js"></script>
   <script src="js/vendas-routing.js"></script>
   <script src="js/vendas-report.js"></script>
+  <script src="js/modelos.js"></script>
   <script src="js/roteirizacao-vendas.js"></script>
 </body>
 </html>
