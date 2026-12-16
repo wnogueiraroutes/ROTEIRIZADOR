@@ -44,6 +44,7 @@ var isReadOnlyMode = false;
 var viewMode = "depois";
 var mapInstance = null;
 var markerLayer = null;
+var regiaoFiltro = null;
 var employeeMarkerLayer = null;
 var showEmployeePins = true;
 var sectorHighlightLayer = null;
@@ -112,6 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
       initSectorRoteirizarModal();
       initCityHighlight();
       initGerarLinkTool();
+      initFiltroRegiaoMapa();
       renderMapPins();
       updateViewToggleState();
 
@@ -1470,6 +1472,36 @@ function runAlocarClick() {
   window.alert(message);
 }
 
+/* ---------- Filtro por região ---------- */
+
+/** Loja ou colaborador dentro da região escolhida (sem filtro, todos). */
+function naRegiao(item) {
+  return !regiaoFiltro || regiaoFiltro.visivel(item.UF, item.CIDADE);
+}
+
+function initFiltroRegiaoMapa() {
+  regiaoFiltro = criarFiltroRegiao({
+    container: document.getElementById("regiao-filtro"),
+    itens: function () {
+      return currentStudy.rows.map(function (row) { return { uf: row.UF, cidade: row.CIDADE }; });
+    },
+    aoMudar: function () {
+      /* A seleção desenhada pode conter lojas que acabaram de sair da tela. */
+      clearDrawSelection();
+      lastSelectedRows = [];
+      document.getElementById("selection-stats").hidden = true;
+      renderMapPins();
+
+      var pontos = currentStudy.rows
+        .filter(function (row) { return naRegiao(row) && isFilled(row.LATITUDE) && isFilled(row.LONGITUDE); })
+        .map(function (row) { return [row.LATITUDE, row.LONGITUDE]; });
+      if (pontos.length > 0) {
+        mapInstance.fitBounds(pontos, { padding: [30, 30], maxZoom: 14 });
+      }
+    }
+  });
+}
+
 /* ---------- Map ---------- */
 
 function initMap() {
@@ -1611,7 +1643,7 @@ function onDrawEnd() {
   closeDrawShape();
 
   var selectedRows = currentStudy.rows.filter(function (row) {
-    if (!isFilled(row.LATITUDE) || !isFilled(row.LONGITUDE)) {
+    if (!naRegiao(row) || !isFilled(row.LATITUDE) || !isFilled(row.LONGITUDE)) {
       return false;
     }
     return isPointInPolygon({ lat: row.LATITUDE, lng: row.LONGITUDE }, drawPoints);
@@ -2373,11 +2405,10 @@ function renderMapPins() {
   /* While any sector is isolated (see toggleIsolatedSector), every other
      sector's stores are left out of `visibleRows` entirely — not just
      dimmed — so they visually disappear from the map, per setor. */
-  var visibleRows = isolatedSectorNumbers.length === 0
-    ? currentStudy.rows
-    : currentStudy.rows.filter(function (row) {
-        return isolatedSectorNumbers.indexOf(row["SETOR SISTEMA"]) !== -1;
-      });
+  var visibleRows = currentStudy.rows.filter(function (row) {
+    return naRegiao(row) &&
+      (isolatedSectorNumbers.length === 0 || isolatedSectorNumbers.indexOf(row["SETOR SISTEMA"]) !== -1);
+  });
 
   var positions = buildPinSpreadPositions(visibleRows);
 
@@ -2471,7 +2502,7 @@ function renderEmployeePins() {
 
   if (showEmployeePins) {
     (currentStudy.employees || []).forEach(function (employee) {
-      if (!isFilled(employee.LATITUDE) || !isFilled(employee.LONGITUDE)) {
+      if (!naRegiao(employee) || !isFilled(employee.LATITUDE) || !isFilled(employee.LONGITUDE)) {
         return;
       }
 

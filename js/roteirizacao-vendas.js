@@ -357,6 +357,7 @@ function loadVendasStudy(id) {
 
     initVendasSidebar();
     initVendasMap();
+    initVendasFiltroRegiao();
     initVendasDrawTool();
     initVendasMeasureTool();
     initVendasDividirTool();
@@ -932,6 +933,36 @@ function runVendasInverterOrdemClick() {
   renderVendasRoteirosTable();
 }
 
+/* ---------- Filtro por região ---------- */
+
+var vendasRegiaoFiltro = null;
+
+function vendasNaRegiao(row) {
+  return !vendasRegiaoFiltro || vendasRegiaoFiltro.visivel(row["Estado"], row["Cidade"]);
+}
+
+function initVendasFiltroRegiao() {
+  vendasRegiaoFiltro = criarFiltroRegiao({
+    container: document.getElementById("vendas-regiao-filtro"),
+    itens: function () {
+      return vendasCurrentStudy.pdvRows.map(function (row) { return { uf: row["Estado"], cidade: row["Cidade"] }; });
+    },
+    aoMudar: function () {
+      clearVendasDrawSelection();
+      renderVendasMapPins();
+
+      var pontos = vendasCurrentStudy.pdvRows
+        .filter(vendasNaRegiao)
+        .map(function (row) { return parseCoordenadas(row["Coordenadas"]); })
+        .filter(Boolean)
+        .map(function (c) { return [c.lat, c.lon]; });
+      if (pontos.length > 0) {
+        vendasMapInstance.fitBounds(pontos, { padding: [30, 30], maxZoom: 14 });
+      }
+    }
+  });
+}
+
 /* ---------- Map ---------- */
 
 function initVendasMap() {
@@ -986,6 +1017,9 @@ function renderVendasMapPins() {
   var hasSetores = vendasCurrentStudy.setores && vendasCurrentStudy.setores.length > 0;
 
   vendasCurrentStudy.pdvRows.forEach(function (row) {
+    if (!vendasNaRegiao(row)) {
+      return;
+    }
     var coords = parseCoordenadas(row["Coordenadas"]);
     if (!coords) {
       skipped++;
@@ -1361,6 +1395,9 @@ function onVendasDrawEnd() {
   closeVendasDrawShape();
 
   var selectedRows = vendasCurrentStudy.pdvRows.filter(function (row) {
+    if (!vendasNaRegiao(row)) {
+      return false;
+    }
     var coords = parseCoordenadas(row["Coordenadas"]);
     if (!coords) {
       return false;

@@ -52,6 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     initDowntradeSidebar();
     initDowntradeMap();
+    initDowntradeFiltroRegiao();
     initDowntradeDrawTool();
     initDowntradeDividirTool();
     initDowntradeAtribuirTool();
@@ -270,6 +271,34 @@ function runDowntradeRoteirizarClick() {
   window.alert("Roteirização concluída para todos os setores." + (naoAlocadas > 0 ? " " + naoAlocadas + " visita(s) não couberam no teto diário/visitas máximas — veja o Resumo." : ""));
 }
 
+/* ---------- Filtro por região ---------- */
+
+var downtradeRegiaoFiltro = null;
+
+function downtradeNaRegiao(uf, cidade) {
+  return !downtradeRegiaoFiltro || downtradeRegiaoFiltro.visivel(uf, cidade);
+}
+
+function initDowntradeFiltroRegiao() {
+  downtradeRegiaoFiltro = criarFiltroRegiao({
+    container: document.getElementById("downtrade-regiao-filtro"),
+    itens: function () {
+      return downtradeCurrentStudy.pdvRows.map(function (row) { return { uf: row.UF, cidade: row.Cidade }; });
+    },
+    aoMudar: function () {
+      clearDowntradeDrawSelection();
+      renderDowntradeMapPins();
+
+      var pontos = downtradeCurrentStudy.pdvRows
+        .filter(function (row) { return downtradeNaRegiao(row.UF, row.Cidade) && isFilled(row.Latitude) && isFilled(row.Longitude); })
+        .map(function (row) { return [row.Latitude, row.Longitude]; });
+      if (pontos.length > 0) {
+        downtradeMapInstance.fitBounds(pontos, { padding: [30, 30], maxZoom: 14 });
+      }
+    }
+  });
+}
+
 /* ---------- Map ---------- */
 
 function initDowntradeMap() {
@@ -334,6 +363,9 @@ function renderDowntradeMapPins() {
   var hasSetores = downtradeCurrentStudy.sectors && downtradeCurrentStudy.sectors.length > 0;
 
   downtradeCurrentStudy.pdvRows.forEach(function (row) {
+    if (!downtradeNaRegiao(row.UF, row.Cidade)) {
+      return;
+    }
     if (!isFilled(row.Latitude) || !isFilled(row.Longitude)) {
       skipped++;
       return;

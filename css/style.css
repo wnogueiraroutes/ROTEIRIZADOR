@@ -2196,6 +2196,33 @@ body.is-resizing-panel .mapa-canvas {
   font-size: 12px;
 }
 
+/* Filtro por região (mapas e tabela do estudo). */
+.regiao-filtro {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 6px 10px;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.filter-group {
+  display: flex;
+  gap: 6px;
+}
+
+.filter-group .form-field,
+.regiao-filtro .form-field {
+  flex-shrink: 0;
+}
+
+.regiao-filtro .form-field .text-input {
+  width: 170px;
+}
+
+.regiao-filtro .form-field:first-child .text-input {
+  width: 80px;
+}
+
 /* .btn define display, o que anulava o atributo hidden. */
 .btn[hidden] {
   display: none;

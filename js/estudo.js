@@ -52,6 +52,8 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 
+var regiaoFiltro = null;
+
 function getStudyIdFromUrl() {
   var params = new URLSearchParams(window.location.search);
   var id = Number(params.get("id"));
@@ -97,6 +99,21 @@ function ensureTableHead() {
   });
 
   bindFilterEvents();
+
+  regiaoFiltro = criarFiltroRegiao({
+    container: document.getElementById("regiao-filtro"),
+    campos: ["meso", "micro"],
+    botaoLimpar: false,
+    itens: function () {
+      var uf = document.getElementById(filterFieldId({ key: "UF" })).value;
+      return currentStudy.rows
+        .filter(function (row) { return !uf || row.UF === uf; })
+        .map(function (row) { return { uf: row.UF, cidade: row.CIDADE }; });
+    },
+    aoMudar: function () {
+      refreshTableBody(currentStudy);
+    }
+  });
 
   document.getElementById("select-all-rows").addEventListener("change", function (event) {
     var checked = event.target.checked;
@@ -160,6 +177,7 @@ function bindFilterEvents() {
     el.addEventListener(eventName, function () {
       if (column.key === "UF") {
         refreshCidadeOptions();
+        regiaoFiltro.atualizar();
       }
       refreshTableBody(currentStudy);
     });
@@ -171,6 +189,7 @@ function clearFilters() {
     document.getElementById(filterFieldId(column)).value = "";
   });
   refreshCidadeOptions();
+  regiaoFiltro.limpar();
   refreshTableBody(currentStudy);
 }
 
@@ -248,6 +267,9 @@ function getFilteredRows() {
       return { row: row, index: index };
     })
     .filter(function (item) {
+      if (regiaoFiltro && !regiaoFiltro.visivel(item.row.UF, item.row.CIDADE)) {
+        return false;
+      }
       return activeFilters.every(function (filter) {
         var cellValue = item.row[filter.column.key];
         var text = isFilled(cellValue) ? String(cellValue) : "";

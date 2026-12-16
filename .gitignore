@@ -2,3 +2,6 @@ server/node_modules/
 server/.env
 server/data/
 .claude/settings.local.json
+
+# planilha de apoio local (a base gerada fica em js/regioes-data.js)
+CIDADES E REGIOES BR.xlsx
