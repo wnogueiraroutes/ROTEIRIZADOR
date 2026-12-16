@@ -244,6 +244,12 @@ begin
     returning 1)
   select count(*) into v_audit from d;
 
+  -- Memória de trechos (supabase/mobilidade.sql): trechos de/para casa sem uso há mais que o prazo.
+  if to_regclass('public.trechos_cache') is not null then
+    execute 'delete from public.trechos_cache where residencial and atualizado_em < now() - make_interval(months => $1)'
+      using p_meses_auditoria;
+  end if;
+
   insert into public.auditoria (user_id, email, acao, tabela, registro, detalhes)
   values (auth.uid(), auth.jwt() ->> 'email', 'PURGE', 'manutencao', null,
           jsonb_build_object('estudos', v_estudos, 'links', v_links, 'auditoria', v_audit));

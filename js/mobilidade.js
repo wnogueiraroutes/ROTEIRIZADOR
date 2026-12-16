@@ -85,6 +85,7 @@ document.addEventListener("DOMContentLoaded", function () {
   document.getElementById("mob-cross-day-filter").addEventListener("change", clearResults);
 
   document.getElementById("mob-calcular-btn").addEventListener("click", runCalcularMobilidade);
+  initMemoriaConfig();
 
   document.getElementById("mob-view-setor-filter").addEventListener("change", function () {
     renderResultsTable();
@@ -371,6 +372,20 @@ function computeLegForSector(sector, originRow, destRow, departureTime, kmRate) 
  * whichever side is an actual store supplies the city to look up.
  */
 function computeTransitLeg(originRow, destRow, departureTime) {
+  var uf = originRow.UF || destRow.UF;
+  var cidade = originRow.CIDADE || destRow.CIDADE;
+
+  /* A memória (js/trechos-memoria.js) guarda só o resultado BRUTO do Google;
+     trecho curto e tarifa de reserva são aplicados sempre, depois. */
+  return withTrechoMemoria("TRANSIT", originRow, destRow, departureTime, function () {
+    return fetchTransitFromGoogle(originRow, destRow, departureTime);
+  }).then(function (rawLeg) {
+    return finalizeTransitLeg(rawLeg, uf, cidade);
+  });
+}
+
+/** Chamada paga ao Google Routes (TRANSIT). Devolve o trecho "cru"; nunca rejeita (falhas viram `error`). */
+function fetchTransitFromGoogle(originRow, destRow, departureTime) {
   var body = {
     origin: { location: { latLng: { latitude: originRow.LATITUDE, longitude: originRow.LONGITUDE } } },
     destination: { location: { latLng: { latitude: destRow.LATITUDE, longitude: destRow.LONGITUDE } } },
@@ -381,9 +396,6 @@ function computeTransitLeg(originRow, destRow, departureTime) {
   if (departureTime) {
     body.departureTime = departureTime;
   }
-
-  var uf = originRow.UF || destRow.UF;
-  var cidade = originRow.CIDADE || destRow.CIDADE;
 
   return fetch(GOOGLE_ROUTES_ENDPOINT, {
     method: "POST",
@@ -400,58 +412,26 @@ function computeTransitLeg(originRow, destRow, departureTime) {
       });
     })
     .then(function (result) {
-      var leg;
-
       if (!result.ok || !result.data.routes || result.data.routes.length === 0) {
         var message =
           (result.data && result.data.error && result.data.error.message) ||
           "Nenhuma rota de transporte público encontrada.";
-        leg = { mode: "TRANSIT", lines: [], fareValue: null, fareCurrency: null, fareSource: null, durationMin: null, distanceKm: null, error: message };
-      } else {
-        var route = result.data.routes[0];
-        var fare = extractFare(route);
-
-        leg = {
-          mode: "TRANSIT",
-          lines: extractTransitLines(route),
-          fareValue: fare ? fare.value : null,
-          fareCurrency: fare ? fare.currency : null,
-          fareSource: fare ? "google" : null,
-          durationMin: isFilled(route.duration) ? Math.round(parseInt(route.duration, 10) / 60) : null,
-          distanceKm: isFilled(route.distanceMeters) ? Math.round(route.distanceMeters / 100) / 10 : null,
-          error: null
-        };
+        return { mode: "TRANSIT", lines: [], fareValue: null, fareCurrency: null, fareSource: null, durationMin: null, distanceKm: null, error: message };
       }
 
-      // A leg under 1 km is walking distance — no fare applies, regardless
-      // of what Google (or the consolidated fallback below) would
-      // otherwise say, and overrides even a real Google-priced fare.
-      if (leg.distanceKm !== null && leg.distanceKm < 1) {
-        leg.fareValue = 0;
-        leg.fareCurrency = "BRL";
-        leg.fareSource = "distancia-curta";
-        leg.error = null;
-      }
+      var route = result.data.routes[0];
+      var fare = extractFare(route);
 
-      if (leg.fareValue !== null) {
-        return leg;
-      }
-
-      return loadTarifasConsolidadas().then(function (tarifasIndex) {
-        var fallback = lookupTarifaFallback(tarifasIndex, uf, cidade, leg.lines);
-        if (fallback) {
-          leg.fareValue = fallback.value;
-          leg.fareCurrency = "BRL";
-          leg.fareSource = fallback.source;
-          // A fallback fare means this leg isn't "failed" any more — it
-          // has a usable (flagged) value, just not one Google itself
-          // priced. Clearing `error` keeps finishCalculo's failedLegs
-          // count (and its "ficam sem linhas/custo" alert) honest: that
-          // message is for legs with NO usable fare at all.
-          leg.error = null;
-        }
-        return leg;
-      });
+      return {
+        mode: "TRANSIT",
+        lines: extractTransitLines(route),
+        fareValue: fare ? fare.value : null,
+        fareCurrency: fare ? fare.currency : null,
+        fareSource: fare ? "google" : null,
+        durationMin: isFilled(route.duration) ? Math.round(parseInt(route.duration, 10) / 60) : null,
+        distanceKm: isFilled(route.distanceMeters) ? Math.round(route.distanceMeters / 100) / 10 : null,
+        error: null
+      };
     })
     .catch(function (error) {
       console.error("Google Routes API error (TRANSIT):", error);
@@ -468,6 +448,41 @@ function computeTransitLeg(originRow, destRow, departureTime) {
     });
 }
 
+/** Regras locais sobre o trecho cru: trecho curto sem tarifa e tarifa de reserva (planilha consolidada). */
+function finalizeTransitLeg(rawLeg, uf, cidade) {
+  var leg = Object.assign({}, rawLeg);
+
+  // A leg under 1 km is walking distance — no fare applies, regardless
+  // of what Google (or the consolidated fallback below) would
+  // otherwise say, and overrides even a real Google-priced fare.
+  if (leg.distanceKm !== null && leg.distanceKm < 1) {
+    leg.fareValue = 0;
+    leg.fareCurrency = "BRL";
+    leg.fareSource = "distancia-curta";
+    leg.error = null;
+  }
+
+  if (leg.fareValue !== null) {
+    return Promise.resolve(leg);
+  }
+
+  return loadTarifasConsolidadas().then(function (tarifasIndex) {
+    var fallback = lookupTarifaFallback(tarifasIndex, uf, cidade, leg.lines);
+    if (fallback) {
+      leg.fareValue = fallback.value;
+      leg.fareCurrency = "BRL";
+      leg.fareSource = fallback.source;
+      // A fallback fare means this leg isn't "failed" any more — it
+      // has a usable (flagged) value, just not one Google itself
+      // priced. Clearing `error` keeps finishCalculo's failedLegs
+      // count (and its "ficam sem linhas/custo" alert) honest: that
+      // message is for legs with NO usable fare at all.
+      leg.error = null;
+    }
+    return leg;
+  });
+}
+
 /** Motorizado (KM) sectors: no transit lines/fare, just motorcycle distance and time between the two points. */
 /**
  * `kmRate` (R$ por km, from the "R$ por KM (Motorizado)" field) is the
@@ -478,6 +493,16 @@ function computeTransitLeg(originRow, destRow, departureTime) {
  * informed or the distance itself couldn't be resolved — never guessed.
  */
 function computeTwoWheelerLeg(originRow, destRow, kmRate) {
+  /* A memória guarda só tempo e distância; o R$/km é aplicado sempre, depois. */
+  return withTrechoMemoria("TWO_WHEELER", originRow, destRow, null, function () {
+    return fetchTwoWheelerFromGoogle(originRow, destRow);
+  }).then(function (rawLeg) {
+    return finalizeTwoWheelerLeg(rawLeg, kmRate);
+  });
+}
+
+/** Chamada paga ao Google Routes (TWO_WHEELER). Devolve tempo e distância; nunca rejeita (falhas viram `error`). */
+function fetchTwoWheelerFromGoogle(originRow, destRow) {
   var body = {
     origin: { location: { latLng: { latitude: originRow.LATITUDE, longitude: originRow.LONGITUDE } } },
     destination: { location: { latLng: { latitude: destRow.LATITUDE, longitude: destRow.LONGITUDE } } },
@@ -505,38 +530,40 @@ function computeTwoWheelerLeg(originRow, destRow, kmRate) {
         var message =
           (result.data && result.data.error && result.data.error.message) ||
           "Nenhuma rota de moto encontrada.";
-        return { mode: "TWO_WHEELER", lines: [], fareValue: null, fareCurrency: null, fareSource: null, durationMin: null, distanceKm: null, error: message };
+        return { mode: "TWO_WHEELER", lines: [], durationMin: null, distanceKm: null, error: message };
       }
 
       var route = result.data.routes[0];
-      var distanceKm = isFilled(route.distanceMeters) ? Math.round(route.distanceMeters / 100) / 10 : null;
-      var hasRate = isFilled(kmRate) && kmRate > 0;
-      var fareValue = hasRate && distanceKm !== null ? Math.round(distanceKm * kmRate * 100) / 100 : null;
-
       return {
         mode: "TWO_WHEELER",
         lines: [],
-        fareValue: fareValue,
-        fareCurrency: fareValue !== null ? "BRL" : null,
-        fareSource: fareValue !== null ? "km-motorizado" : null,
         durationMin: isFilled(route.duration) ? Math.round(parseInt(route.duration, 10) / 60) : null,
-        distanceKm: distanceKm,
+        distanceKm: isFilled(route.distanceMeters) ? Math.round(route.distanceMeters / 100) / 10 : null,
         error: null
       };
     })
     .catch(function (error) {
       console.error("Google Routes API error (TWO_WHEELER):", error);
-      return {
-        mode: "TWO_WHEELER",
-        lines: [],
-        fareValue: null,
-        fareCurrency: null,
-        fareSource: null,
-        durationMin: null,
-        distanceKm: null,
-        error: "Falha ao consultar a API do Google Routes."
-      };
+      return { mode: "TWO_WHEELER", lines: [], durationMin: null, distanceKm: null, error: "Falha ao consultar a API do Google Routes." };
     });
+}
+
+/** Custo estimado = distância × R$/km; fica `null` quando não há taxa ou distância (nunca é chutado). */
+function finalizeTwoWheelerLeg(rawLeg, kmRate) {
+  var distanceKm = rawLeg.distanceKm;
+  var hasRate = isFilled(kmRate) && kmRate > 0;
+  var fareValue = !rawLeg.error && hasRate && distanceKm !== null ? Math.round(distanceKm * kmRate * 100) / 100 : null;
+
+  return {
+    mode: "TWO_WHEELER",
+    lines: [],
+    fareValue: fareValue,
+    fareCurrency: fareValue !== null ? "BRL" : null,
+    fareSource: fareValue !== null ? "km-motorizado" : null,
+    durationMin: rawLeg.durationMin,
+    distanceKm: distanceKm,
+    error: rawLeg.error
+  };
 }
 
 function extractTransitLines(route) {
@@ -778,12 +805,26 @@ function runCalcularMobilidade() {
     return;
   }
 
-  var confirmMessage =
-    "Isso vai consultar " + totalLegs + " trecho(s) de rota na API paga do Google Routes, " +
-    "cobrindo " + sectors.length + " setor(es). Cada trecho é uma chamada faturável. Deseja continuar?";
-  if (!window.confirm(confirmMessage)) {
-    return;
-  }
+  /* Antes de confirmar, consulta a memória para dizer quantas chamadas serão realmente pagas. */
+  memResetStats();
+  var calcButton = document.getElementById("mob-calcular-btn");
+  calcButton.disabled = true;
+
+  preloadMemoria(jobs).then(function (info) {
+    calcButton.disabled = false;
+
+    var confirmMessage = totalLegs + " trecho(s) de rota em " + sectors.length + " setor(es).\n\n";
+    if (info.naMemoria === null) {
+      confirmMessage += "Cada trecho que não estiver na memória é uma chamada faturável à API do Google Routes.";
+    } else {
+      confirmMessage +=
+        info.distintos + " trecho(s) distintos:\n" +
+        "• " + info.naMemoria + " já estão no banco (sem custo)\n" +
+        "• " + info.aConsultar + " serão consultados na API paga do Google Routes";
+    }
+    if (!window.confirm(confirmMessage + "\n\nDeseja continuar?")) {
+      return;
+    }
 
   var btn = document.getElementById("mob-calcular-btn");
   var progress = document.getElementById("mob-progress");
@@ -800,6 +841,7 @@ function runCalcularMobilidade() {
   function processJob(jobIndex) {
     if (jobIndex >= jobs.length) {
       finishCalculo(jobs, totalLegs);
+      showMemoriaSummary();
       btn.disabled = false;
       progress.hidden = true;
       return;
@@ -912,6 +954,18 @@ function runCalcularMobilidade() {
   }
 
   processJob(0);
+  }).catch(function (error) {
+    calcButton.disabled = false;
+    console.error("Erro ao calcular mobilidade:", error);
+    showAlert("Não foi possível iniciar o cálculo: " + error.message, "error");
+  });
+}
+
+/** Mostra quantos trechos vieram do banco e quantos foram pagos ao Google. */
+function showMemoriaSummary() {
+  var box = document.getElementById("mob-mem-resumo");
+  box.textContent = memSummaryText();
+  box.hidden = false;
 }
 
 function finishCalculo(jobs, legCount) {

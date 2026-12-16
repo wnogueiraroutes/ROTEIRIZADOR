@@ -170,6 +170,10 @@ As chaves do Google e do CARTO vão para o navegador de quem usa o sistema, e fi
 
 A tela Mobilidade usa essa base quando o Google não retorna a tarifa. Depois de alterar a planilha, gere de novo o arquivo `js/tarifas-consolidado-data.js`:
 
+## Memória de trechos (Mobilidade)
+
+Antes de chamar a API paga do Google, a tela procura o trecho no banco (`trechos_cache`, criado por `supabase/mobilidade.sql`). "Mesmo trecho" = mesmo modo e mesma latitude/longitude de origem e destino, na precisão definida na tela. O sentido inverso é outro trecho. Na tela dá para escolher a precisão, a validade em dias, separar por horário de partida e forçar a atualização. Respostas com erro não são gravadas.
+
 ```powershell
 pip install openpyxl
 ```

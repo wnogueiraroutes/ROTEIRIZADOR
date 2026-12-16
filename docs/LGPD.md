@@ -20,6 +20,7 @@
 | Nome, código, endereço residencial, coordenadas, contrato, modal | Colaborador de campo | `colaboradores` e `estudos.dados` | Alocar colaborador ao setor mais próximo | V e IX | Enquanto o estudo existir |
 | Código, nome, endereço, CNPJ, coordenadas do PDV | Cliente / PDV (pode ser pessoa física em microempresa) | `pdvs` | Setorização e roteirização | V e IX | Enquanto o estudo existir |
 | Cópia de estudo para link externo | Mistura dos anteriores, **sem endereço/coordenadas de colaboradores** | `links_externos` | Compartilhar leitura | IX | 7 dias (máx. 90) |
+| Memória de trechos (resultado de consultas ao Google Routes) | Colaborador (trechos de/para casa: só o hash da chave, sem coordenadas) e PDV | `trechos_cache` | Não repetir chamadas pagas | IX | Trechos residenciais: 12 meses, na limpeza periódica |
 
 Não há tratamento de dados sensíveis (art. 5º, II) nem de crianças e adolescentes.
 
