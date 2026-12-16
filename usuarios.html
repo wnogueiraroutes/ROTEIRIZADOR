@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Gerenciador de Acessos</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link is-active" href="usuarios.html">Acessos</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <h1>Gerenciador de Acessos</h1>
+    <p>Só e-mails cadastrados aqui conseguem criar conta e entrar. O perfil e a restrição de cliente valem de verdade (aplicados pelo banco).</p>
+  </div>
+
+  <div class="section-full">
+    <div class="form-card" style="margin-bottom:16px;">
+      <strong>Como dar acesso a alguém</strong>
+      <ol style="margin:8px 0 0 18px;">
+        <li>Cadastre o e-mail, o perfil e as restrições abaixo.</li>
+        <li>Envie o convite (botão <em>Copiar convite</em> na linha da pessoa) com o link do sistema.</li>
+        <li>A pessoa abre o link, vai em <em>Primeiro acesso</em>, cria a senha com esse mesmo e-mail e confirma o e-mail recebido.</li>
+      </ol>
+      <div class="form-field" style="margin-top:12px;">
+        <label for="site-link">Link do sistema (para compartilhar)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="site-link" class="text-input" readonly />
+          <button type="button" id="btn-copiar-site" class="btn btn-secondary">Copiar</button>
+        </div>
+      </div>
+    </div>
+
+    <details class="form-collapsible" open>
+      <summary class="form-collapsible-toggle">
+        <span class="form-collapsible-icon"></span>
+        Cadastrar novo acesso
+      </summary>
+
+      <form id="user-form" class="form-card form-inline">
+        <div class="form-field">
+          <label for="user-perfil">Perfil</label>
+          <select id="user-perfil" class="text-input"></select>
+        </div>
+
+        <div class="form-field">
+          <label for="user-nome">Nome</label>
+          <input type="text" id="user-nome" class="text-input" placeholder="Nome completo" />
+        </div>
+
+        <div class="form-field">
+          <label for="user-email">E-mail</label>
+          <input type="email" id="user-email" class="text-input" placeholder="nome@empresa.com.br" />
+        </div>
+
+        <div class="form-field">
+          <label for="user-grupo">Grupo de acesso</label>
+          <input type="text" id="user-grupo" class="text-input" placeholder="Ex.: Operações, Squad 1..." />
+        </div>
+
+        <div class="form-field">
+          <label for="user-cliente">Restrição de cliente</label>
+          <select id="user-cliente" class="text-input"></select>
+          <p class="field-hint">A pessoa só enxerga os estudos desse cliente. "Todos" não restringe.</p>
+        </div>
+
+        <div class="form-field">
+          <label for="user-limite">Limite de estudos por semana</label>
+          <input type="number" id="user-limite" class="text-input" min="0" step="1" placeholder="Em branco = ilimitado" />
+          <p class="field-hint">Estudos novos nos últimos 7 dias. Admin não tem limite.</p>
+        </div>
+
+        <div id="user-message" class="alert" hidden></div>
+
+        <button type="button" id="btn-salvar-usuario" class="btn btn-primary">Cadastrar acesso</button>
+      </form>
+    </details>
+
+    <h2 style="margin:24px 0 8px;">Acessos cadastrados</h2>
+    <div id="users-empty" class="empty-state" hidden>Nenhum acesso cadastrado ainda.</div>
+    <div class="table-wrap users-table-wrap">
+      <table class="data-table" id="users-table"></table>
+    </div>
+
+    <h2 style="margin:24px 0 8px;">Links externos ativos</h2>
+    <p class="field-hint">Links somente-leitura do mapa gerados pelos usuários. Revogar derruba o acesso na hora.</p>
+    <div id="links-empty" class="empty-state" hidden>Nenhum link externo ativo.</div>
+    <div class="table-wrap">
+      <table class="data-table" id="links-table"></table>
+    </div>
+  </div>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/usuarios.js"></script>
+</body>
+</html>

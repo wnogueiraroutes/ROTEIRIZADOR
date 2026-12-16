@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Estudo</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link is-active" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <a class="back-link" href="clientes.html">&larr; Voltar para Menu Clientes</a>
+    <h1 id="study-title">Estudo</h1>
+    <p id="study-subtitle"></p>
+  </div>
+
+  <div class="action-bar">
+    <a href="#study-table" class="btn btn-secondary">🏬 Lojas ✓</a>
+    <a href="#" id="open-colaboradores-link" class="btn btn-secondary">👤 Colaboradores</a>
+    <a href="#" id="open-mapa-link" class="btn btn-primary">🗺️ Mapa</a>
+  </div>
+
+  <div class="section-full">
+    <div id="study-empty" class="empty-state" hidden>Estudo não encontrado.</div>
+
+    <div class="filter-toolbar">
+      <button type="button" id="filter-clear" class="btn btn-secondary">Limpar filtros</button>
+      <button type="button" id="btn-replicar-setor" class="btn btn-secondary" title="Agrupa as lojas com a coluna &quot;Setor&quot; preenchida na planilha exatamente como ela diz, sem mexer nos demais setores">↻ Replicar Setor da planilha</button>
+      <button type="button" id="btn-excluir-lojas" class="btn btn-secondary" title="Exclui as lojas marcadas na coluna à esquerda da tabela">🗑️ Excluir selecionada(s)</button>
+      <span class="filter-summary" id="filter-summary"></span>
+      <span class="filter-summary" id="selection-summary" hidden></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table editable-table table-fit" id="study-table"></table>
+    </div>
+  </div>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização &middot; MVP em desenvolvimento
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/schema.js"></script>
+  <script src="js/estudo.js"></script>
+</body>
+</html>

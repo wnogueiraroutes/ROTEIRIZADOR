@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Menu Clientes</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link is-active" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <h1>Menu Clientes</h1>
+    <p>Crie novos estudos importando a planilha do cliente e consulte o histórico por Operações e Comercial.</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-button is-active" data-tab="novos">Novos Estudos</button>
+    <button class="tab-button" data-tab="operacoes">Operações</button>
+    <button class="tab-button" data-tab="comercial">Comercial</button>
+    <button class="tab-button" data-tab="downtrade">Downtrade</button>
+    <button class="tab-button" data-tab="lixeira">Lixeira</button>
+  </div>
+
+  <!-- ---------- Novos Estudos ---------- -->
+  <section class="tab-panel" data-tab="novos">
+    <form id="study-form" class="form-card">
+      <div class="form-field">
+        <label>Classificação</label>
+        <div class="segmented" id="type-segmented">
+          <button type="button" class="segmented-option is-selected" data-value="Operacional">Operacional</button>
+          <button type="button" class="segmented-option" data-value="Comercial">Comercial</button>
+          <button type="button" class="segmented-option" data-value="Downtrade">Downtrade</button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="client-input">Cliente</label>
+        <input
+          type="text"
+          id="client-input"
+          class="text-input"
+          list="client-list-options"
+          placeholder="Selecione ou digite o nome do cliente"
+          autocomplete="off"
+        />
+        <datalist id="client-list-options"></datalist>
+      </div>
+
+      <div class="form-field">
+        <label for="study-name">Nome do estudo</label>
+        <input type="text" id="study-name" class="text-input" placeholder="Ex.: Base de PDVs - Julho/2026" />
+      </div>
+
+      <div class="form-field">
+        <label for="study-file">Escolher arquivo</label>
+        <input type="file" id="study-file" class="file-input" accept=".xlsx,.xls,.csv" />
+        <p class="field-hint">Selecione a planilha Excel ou CSV com as colunas já organizadas.</p>
+        <button type="button" id="download-downtrade-template-btn" class="btn btn-secondary" hidden>📥 Baixar modelo (Downtrade)</button>
+      </div>
+
+      <div id="file-preview" hidden>
+        <p class="field-hint" id="preview-summary"></p>
+        <div class="table-wrap">
+          <table class="data-table" id="preview-table"></table>
+        </div>
+      </div>
+
+      <div id="form-message" class="alert" hidden></div>
+
+      <button type="button" id="save-study-btn" class="btn btn-primary" disabled>Salvar Estudo</button>
+    </form>
+  </section>
+
+  <!-- ---------- Operações ---------- -->
+  <section class="tab-panel" data-tab="operacoes" hidden>
+    <div id="operacoes-history"></div>
+  </section>
+
+  <!-- ---------- Comercial ---------- -->
+  <section class="tab-panel" data-tab="comercial" hidden>
+    <div id="comercial-history"></div>
+  </section>
+
+  <!-- ---------- Downtrade ---------- -->
+  <section class="tab-panel" data-tab="downtrade" hidden>
+    <div id="downtrade-history"></div>
+  </section>
+
+  <!-- ---------- Lixeira ---------- -->
+  <section class="tab-panel" data-tab="lixeira" hidden>
+    <div id="lixeira-history"></div>
+  </section>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização &middot; MVP em desenvolvimento
+  </footer>
+
+  <!-- SheetJS: reads the Excel/CSV file selected by the user -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/schema.js"></script>
+  <script src="js/downtrade-schema.js"></script>
+  <script src="js/clientes.js"></script>
+</body>
+</html>

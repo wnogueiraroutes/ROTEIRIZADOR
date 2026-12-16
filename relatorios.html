@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Relatórios</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link is-active" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <h1>Relatórios</h1>
+    <p>Escolha um cliente e um estudo para ver os indicadores.</p>
+  </div>
+
+  <div class="section-full">
+    <div class="report-picker-grid">
+      <div class="form-field">
+        <label for="cliente-picker">Cliente</label>
+        <select id="cliente-picker" class="text-input"></select>
+      </div>
+      <div class="form-field">
+        <label for="study-picker">Estudo</label>
+        <select id="study-picker" class="text-input"></select>
+      </div>
+    </div>
+
+    <div id="report-empty" class="empty-state">Selecione um cliente e um estudo acima para ver os indicadores.</div>
+
+    <div id="report-container" hidden>
+      <div class="stat-card-grid" id="stat-card-grid"></div>
+
+      <h2 class="section-title">Consolidado por UF</h2>
+      <div class="table-wrap uf-table-wrap">
+        <table class="data-table" id="uf-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização &middot; MVP em desenvolvimento
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/schema.js"></script>
+  <script src="js/relatorios.js"></script>
+</body>
+</html>

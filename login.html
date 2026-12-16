@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Entrar</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    [hidden] { display: none !important; }
+    .login-wrap { max-width: 420px; margin: 56px auto; padding: 0 16px; }
+    .login-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .login-tabs button { flex: 1; }
+    .login-card { display: grid; gap: 14px; }
+    .login-links { display: flex; justify-content: space-between; font-size: 13px; margin-top: 4px; }
+    .login-links button { background: none; border: 0; color: #1b1fd6; cursor: pointer; padding: 0; font: inherit; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+  </header>
+
+  <main class="login-wrap">
+    <div class="page-header">
+      <h1 id="login-title">Entrar</h1>
+      <p id="login-subtitle">Use o e-mail cadastrado pelo administrador.</p>
+    </div>
+
+    <div class="login-tabs">
+      <button type="button" id="tab-entrar" class="btn btn-primary btn-sm">Entrar</button>
+      <button type="button" id="tab-cadastro" class="btn btn-secondary btn-sm">Primeiro acesso</button>
+    </div>
+
+    <form id="login-form" class="form-card login-card" autocomplete="on">
+      <div class="form-field">
+        <label for="login-email">E-mail</label>
+        <input type="email" id="login-email" class="text-input" autocomplete="username" required />
+      </div>
+
+      <div class="form-field" id="field-senha">
+        <label for="login-senha">Senha</label>
+        <input type="password" id="login-senha" class="text-input" autocomplete="current-password" minlength="8" required />
+        <p class="field-hint" id="senha-hint" hidden>Mínimo de 8 caracteres.</p>
+      </div>
+
+      <div class="form-field" id="field-senha2" hidden>
+        <label for="login-senha2">Repita a senha</label>
+        <input type="password" id="login-senha2" class="text-input" autocomplete="new-password" minlength="8" />
+      </div>
+
+      <div id="login-message" class="alert" hidden></div>
+
+      <button type="submit" id="login-submit" class="btn btn-primary">Entrar</button>
+
+      <div class="login-links">
+        <button type="button" id="link-esqueci">Esqueci minha senha</button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>

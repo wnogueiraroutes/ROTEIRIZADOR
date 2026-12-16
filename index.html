@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Roteirização de Promotores</title>
+
+  <!-- Leaflet CSS: draws the map used on the home page -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="home-page">
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link is-active" href="index.html">Início</a></li>
+        <li><a class="nav-link" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <span class="hero-eyebrow">Trade Marketing</span>
+        <h1>Roteirização inteligente para promotores em campo</h1>
+        <p>
+          Suba suas planilhas de pontos de venda, organize os promotores
+          e gere roteiros otimizados — tudo direto no seu navegador,
+          sem precisar instalar nada.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="clientes.html">Menu Clientes</a>
+          <a class="btn btn-secondary" href="usuarios.html">Cadastro de Usuários</a>
+        </div>
+      </div>
+
+      <div class="hero-map-wrap">
+        <div id="hero-map"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="card-grid">
+        <a class="card" href="clientes.html">
+          <span class="card-icon">🏬</span>
+          <h3>Menu Clientes</h3>
+          <p>
+            Importe planilhas de novos estudos e consulte o histórico
+            por Operações e Comercial.
+          </p>
+          <span class="card-status card-status-available">Disponível</span>
+        </a>
+
+        <a class="card" href="usuarios.html">
+          <span class="card-icon">👤</span>
+          <h3>Cadastro de Usuários</h3>
+          <p>
+            Cadastre os promotores e demais usuários que vão utilizar
+            o sistema.
+          </p>
+          <span class="card-status card-status-available">Disponível</span>
+        </a>
+
+        <a class="card" href="relatorios.html">
+          <span class="card-icon">📊</span>
+          <h3>Relatórios</h3>
+          <p>
+            Acompanhe indicadores e relatórios sobre os roteiros e
+            visitas realizadas.
+          </p>
+          <span class="card-status card-status-available">Disponível</span>
+        </a>
+      </div>
+
+      <span class="hero-eyebrow section-eyebrow">Em constante evolução</span>
+    </section>
+  </main>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização &middot; MVP em desenvolvimento
+  </footer>
+
+  <!-- Leaflet JS: powers the interactive map -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- SheetJS: will read Excel files on the future import page -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Downtrade</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="mapa-page">
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link is-active" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div id="downtrade-empty" class="empty-state" hidden>Estudo não encontrado.</div>
+
+  <div class="mapa-layout" id="downtrade-layout">
+    <aside class="mapa-sidebar" id="downtrade-sidebar">
+      <button type="button" class="sidebar-toggle" id="downtrade-sidebar-toggle" title="Recolher/expandir menu">☰</button>
+
+      <div class="sidebar-content">
+        <a class="back-link" href="clientes.html">&larr; Voltar para Menu Clientes</a>
+        <p class="sidebar-study-name" id="downtrade-study-title">Estudo</p>
+
+        <button type="button" class="sidebar-item" id="downtrade-open-resumo">📋 Resumo</button>
+        <button type="button" class="sidebar-item" id="downtrade-open-roteiros">🧭 Roteiros</button>
+
+        <details class="accordion-item" open>
+          <summary class="accordion-header">🎯 Clusterização</summary>
+          <div class="accordion-body">
+            <p class="field-hint">Frequência em unidade semanal-equivalente (0,25 = 1x/mês, 0,5 = 2x/mês, 1 = 4x/mês...); tempo de visita em horas. Clusters já vêm pré-aplicados na planilha (Ferro/Bronze/Prata/Ouro/Diamante) — esse grid só define quanto tempo/quantas visitas cada tier recebe.</p>
+            <div class="table-wrap">
+              <table class="data-table" id="downtrade-cluster-grid"></table>
+            </div>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary class="accordion-header">📍 Setorização</summary>
+          <div class="accordion-body">
+            <div class="form-field">
+              <label for="downtrade-carga-min">Carga mensal mínima do setor (h)</label>
+              <input type="number" id="downtrade-carga-min" class="text-input" min="0" step="1" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-carga-max">Carga mensal máxima do setor (h)</label>
+              <input type="number" id="downtrade-carga-max" class="text-input" min="0" step="1" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-raio-max">Raio máximo de atendimento (km)</label>
+              <input type="number" id="downtrade-raio-max" class="text-input" min="0" step="1" />
+            </div>
+            <button type="button" id="downtrade-btn-setorizar" class="btn btn-primary">Setorizar</button>
+            <p class="field-hint">Lojas com a coluna "Setor" preenchida na planilha mantêm esse setor como está (sem recalcular geografia/carga/raio); as demais seguem a setorização automática acima.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary class="accordion-header">🧭 Roteirização</summary>
+          <div class="accordion-body">
+            <p class="field-hint" style="margin-bottom:6px;">Dias ativos (Domingo nunca entra na análise)</p>
+            <div id="downtrade-dias-ativos-grid"></div>
+
+            <div class="form-field">
+              <label for="downtrade-visitas-min">Mín. de visitas por dia</label>
+              <input type="number" id="downtrade-visitas-min" class="text-input" min="0" step="1" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-visitas-max">Máx. de visitas por dia</label>
+              <input type="number" id="downtrade-visitas-max" class="text-input" min="1" step="1" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-hora-inicio">Horário padrão de início do dia</label>
+              <input type="time" id="downtrade-hora-inicio" class="text-input" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-velocidade">Velocidade média (km/h) — estimativa de trânsito</label>
+              <input type="number" id="downtrade-velocidade" class="text-input" min="1" step="1" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-fator-rota">Fator de rota (reta → distância real)</label>
+              <input type="number" id="downtrade-fator-rota" class="text-input" min="1" step="0.1" />
+            </div>
+            <div class="form-field">
+              <label for="downtrade-km-rate">R$ por KM rodado</label>
+              <input type="number" id="downtrade-km-rate" class="text-input" min="0" step="0.01" />
+            </div>
+            <p class="field-hint">Teto de 8,4h (8h24) por dia é fixo, contado da chegada na 1ª loja até a saída da última — deslocamento casa↔loja nunca entra nesse teto, só no KM total do mês.</p>
+
+            <button type="button" id="downtrade-btn-roteirizar" class="btn btn-primary">Roteirizar</button>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary class="accordion-header">👥 Alocação de equipe</summary>
+          <div class="accordion-body">
+            <a id="downtrade-colaboradores-link" class="btn btn-secondary" style="display:block;text-align:center;margin-bottom:10px;" href="#">📋 Gerenciar colaboradores</a>
+
+            <div class="form-field">
+              <label for="downtrade-raio-colaborador">Raio máximo até a loja mais próxima (km)</label>
+              <input type="number" id="downtrade-raio-colaborador" class="text-input" min="0" step="1" />
+            </div>
+
+            <button type="button" id="downtrade-btn-alocar" class="btn btn-primary">Alocar equipe</button>
+
+            <label class="view-toggle-field">
+              <input type="checkbox" id="downtrade-toggle-colaboradores" checked />
+              Mostrar colaboradores no mapa
+            </label>
+
+            <p class="field-hint">Aloca automaticamente 1 colaborador por setor (todo colaborador é motorizado nesse modelo — a única regra é a loja mais próxima dentro do raio acima). Clique no pin de um colaborador no mapa para atribuir manualmente.</p>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <div class="mapa-main">
+      <div class="mapa-toolbar">
+        <button type="button" id="downtrade-btn-desenhar" class="btn btn-secondary">✏️ Desenhar</button>
+        <input type="number" id="downtrade-atribuir-setor" class="text-input toolbar-input" min="1" step="1" placeholder="Nº do setor" />
+        <button type="button" id="downtrade-btn-atribuir" class="btn btn-secondary">🎯 Atribuir ao setor</button>
+        <input type="number" id="downtrade-dividir-qtd" class="text-input toolbar-input" min="1" step="1" placeholder="Nº setores" />
+        <button type="button" id="downtrade-btn-dividir" class="btn btn-secondary">➗ Dividir</button>
+        <button type="button" id="downtrade-btn-apagar" class="btn btn-secondary">🧹 Apagar</button>
+        <button type="button" id="downtrade-btn-medir" class="btn btn-secondary">📏 Medir distância</button>
+        <span id="downtrade-selection-stats" class="selection-stats" hidden></span>
+        <span id="downtrade-measure-stats" class="selection-stats" hidden></span>
+        <span id="downtrade-pins-warning" class="pins-warning" hidden></span>
+        <button type="button" id="downtrade-btn-exportar" class="btn btn-primary toolbar-export-btn">📥 Exportar planilha</button>
+      </div>
+      <div id="downtrade-mapa-canvas" class="mapa-canvas"></div>
+
+      <div class="resumo-panel" id="downtrade-resumo-panel">
+        <div class="resumo-panel-header">
+          <h2>Resumo</h2>
+          <button type="button" id="downtrade-resumo-close" class="icon-btn" title="Fechar">✕</button>
+        </div>
+        <div id="downtrade-resumo-table-wrap" class="resumo-panel-body"></div>
+      </div>
+
+      <div class="resumo-panel" id="downtrade-roteiros-panel">
+        <div class="resumo-panel-header">
+          <h2>Roteiros</h2>
+          <button type="button" id="downtrade-roteiros-close" class="icon-btn" title="Fechar">✕</button>
+        </div>
+        <div class="resumo-panel-body">
+          <div class="roteiros-controls">
+            <div class="form-field">
+              <label for="downtrade-roteiros-setor-select">Setor / Rota</label>
+              <select id="downtrade-roteiros-setor-select" class="text-input"></select>
+            </div>
+            <div class="form-field">
+              <label for="downtrade-roteiros-semana-select">Semana</label>
+              <select id="downtrade-roteiros-semana-select" class="text-input">
+                <option value="1">Semana 1</option>
+                <option value="2">Semana 2</option>
+                <option value="3">Semana 3</option>
+                <option value="4">Semana 4</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="downtrade-roteiros-dia-select">Dia</label>
+              <select id="downtrade-roteiros-dia-select" class="text-input"></select>
+            </div>
+            <button type="button" id="downtrade-btn-ver-rota" class="btn btn-secondary">🗺️ Ver rota no mapa</button>
+          </div>
+          <div id="downtrade-roteiros-table-wrap" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="route-summary" id="downtrade-route-summary" hidden>
+        <div class="route-summary-header">
+          <strong>Rota do dia</strong>
+          <button type="button" class="icon-btn" id="downtrade-route-summary-close" title="Fechar">✕</button>
+        </div>
+        <ul class="route-summary-list" id="downtrade-route-summary-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/downtrade-schema.js"></script>
+  <script src="js/downtrade-sectorization.js"></script>
+  <script src="js/downtrade-routing.js"></script>
+  <script src="js/downtrade-alocacao.js"></script>
+  <script src="js/downtrade-report.js"></script>
+  <script src="js/mapa-downtrade.js"></script>
+</body>
+</html>

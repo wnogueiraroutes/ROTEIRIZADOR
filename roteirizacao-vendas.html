@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Roteirização Vendas</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="mapa-page">
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link is-active" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- ---------- Import / histórico (tela inicial) ---------- -->
+  <div id="vendas-import">
+    <div class="page-header">
+      <h1>Roteirização Vendas</h1>
+      <p>Importe a base de pontos de venda (e, opcionalmente, as abas de Rota e Colaborador) para setorizar e roteirizar a operação de vendas.</p>
+    </div>
+
+    <div class="section-full" style="max-width:1160px;margin:0 auto;">
+      <form id="vendas-study-form" class="form-card">
+        <div class="form-field">
+          <label for="vendas-study-name">Nome do estudo</label>
+          <input type="text" id="vendas-study-name" class="text-input" placeholder="Ex.: Vendas - Base Setembro/2026" />
+        </div>
+
+        <div class="form-field">
+          <label for="vendas-study-file">Planilha (.xlsx / .xlsb)</label>
+          <input type="file" id="vendas-study-file" class="file-input" accept=".xlsx,.xls,.xlsb" />
+          <p class="field-hint">Aba "Pontos de Venda" é obrigatória. Abas "Rota" e "Colaborador" são opcionais.</p>
+        </div>
+
+        <div id="vendas-file-preview" hidden>
+          <p class="field-hint" id="vendas-preview-summary"></p>
+        </div>
+
+        <div id="vendas-form-message" class="alert" hidden></div>
+
+        <button type="button" id="vendas-save-study-btn" class="btn btn-primary" disabled>Salvar Estudo</button>
+      </form>
+
+      <div style="margin-top:32px;">
+        <h2 class="section-title">Estudos salvos</h2>
+        <div id="vendas-history"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------- Análise (mapa + sidebar + resumo) ---------- -->
+  <div id="vendas-layout" class="mapa-layout" hidden>
+    <aside class="mapa-sidebar" id="vendas-sidebar">
+      <button type="button" class="sidebar-toggle" id="vendas-sidebar-toggle" title="Recolher/expandir menu">☰</button>
+
+      <div class="sidebar-content">
+        <a class="back-link" href="roteirizacao-vendas.html">&larr; Voltar para a lista</a>
+        <p class="sidebar-study-name" id="vendas-study-title">Estudo</p>
+
+        <button type="button" class="sidebar-item" id="vendas-open-resumo">📋 Resumo</button>
+        <button type="button" class="sidebar-item" id="vendas-open-roteiros">🧭 Roteiros</button>
+
+        <details class="accordion-item" open>
+          <summary class="accordion-header">🎯 Premissas &amp; Setorização</summary>
+          <div class="accordion-body">
+            <div class="form-field">
+              <label>Total de HC's</label>
+              <input type="number" id="vendas-hc-total" class="text-input" readonly />
+            </div>
+
+            <p class="field-hint" style="margin-bottom:6px;">HC por Macro Regional</p>
+            <div id="vendas-macro-hc-grid"></div>
+
+            <p class="field-hint" style="margin:14px 0 6px;">Clusters (mais relevante → menos relevante)</p>
+            <div class="table-wrap">
+              <table class="data-table" id="vendas-cluster-grid"></table>
+            </div>
+
+            <div class="form-field" style="margin-top:14px;">
+              <label for="vendas-carga-max">Carga horária máxima dos setores</label>
+              <input type="number" id="vendas-carga-max" class="text-input" min="0" step="1" />
+            </div>
+
+            <div class="form-field">
+              <label for="vendas-raio-max">Raio máximo de atendimento (km)</label>
+              <input type="number" id="vendas-raio-max" class="text-input" min="0" step="1" />
+              <p class="field-hint">Setores que ultrapassarem esse raio ficam sinalizados no Resumo, sem gerar setores extras.</p>
+            </div>
+
+            <label class="view-toggle-field">
+              <input type="checkbox" id="vendas-ignorar-estoque" />
+              Desconsiderar lojas com estoque total igual a zero
+            </label>
+
+            <p class="field-hint">Lojas com a coluna "Setor" preenchida na planilha mantêm esse setor como está (sem recalcular geografia/HC/raio); as demais seguem a setorização automática acima.</p>
+            <button type="button" id="vendas-btn-setorizar" class="btn btn-primary">Setorizar</button>
+            <button type="button" id="vendas-btn-replicar-setor" class="btn btn-secondary" style="margin-top:8px;" title="Reconstrói só os setores vindos da coluna &quot;Setor&quot; da planilha, desfazendo edições manuais feitas depois no mapa pra essas lojas, sem mexer nos setores automáticos">↻ Replicar Setor da planilha</button>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary class="accordion-header">🧭 Roteirização</summary>
+          <div class="accordion-body">
+            <p class="field-hint" style="margin-bottom:6px;">Dias ativos / horas por dia — usado só para o FORMATO de horas dos setores com loja Magazine Luiza (Domingo nunca entra na análise). Os demais setores usam as Variantes A/B abaixo para decidir dias ativos e horas.</p>
+            <div id="vendas-dias-ativos-grid"></div>
+            <p class="field-hint">Cada dia ativo começa com a carga horária máxima dos setores (acima) dividida igualmente entre os dias marcados, mas o campo ao lado de cada dia pode ser editado para dar a esse dia uma carga diferente.</p>
+
+            <p class="field-hint" style="margin-bottom:6px;">Setores com loja da bandeira Magazine Luiza sempre têm folga fixa na Terça (usando as horas acima); os demais setores seguem uma das 2 variantes abaixo.</p>
+
+            <p class="field-hint" style="margin-bottom:6px;">Variante A — % de setores (não Magazine Luiza)</p>
+            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="vendas-escala-pct-a" class="text-input" style="max-width:90px;" min="0" max="100" step="1" />
+              <span>%</span>
+            </div>
+            <div id="vendas-escala-variante-a-grid"></div>
+
+            <p class="field-hint" style="margin-bottom:6px;margin-top:12px;">Variante B — % de setores (não Magazine Luiza)</p>
+            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="vendas-escala-pct-b" class="text-input" style="max-width:90px;" min="0" max="100" step="1" />
+              <span>%</span>
+            </div>
+            <div id="vendas-escala-variante-b-grid"></div>
+
+            <label class="view-toggle-field" style="margin-top:12px;">
+              <input type="checkbox" id="vendas-considerar-almoco" />
+              Considerar tempo de almoço
+            </label>
+            <p class="field-hint">Insere o intervalo (CLT: 1h acima de 6h/dia, 15 min de 4h a 6h/dia) 3h após o início da jornada, deslocando os horários de entrada/saída seguintes — mas a exportação continua somando só as horas trabalhadas. Loja onde o promotor fica o dia inteiro não é dividida em 2 trechos.</p>
+
+            <button type="button" id="vendas-btn-roteirizar" class="btn btn-primary" style="margin-top:12px;">Roteirizar</button>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <div class="mapa-main">
+      <div class="mapa-toolbar">
+        <button type="button" id="vendas-btn-desenhar" class="btn btn-secondary">✏️ Desenhar</button>
+        <input type="number" id="vendas-atribuir-setor" class="text-input toolbar-input" min="1" step="1" placeholder="Nº do setor" />
+        <button type="button" id="vendas-btn-atribuir" class="btn btn-secondary">🎯 Atribuir ao setor</button>
+        <input type="number" id="vendas-dividir-qtd" class="text-input toolbar-input" min="1" step="1" placeholder="Nº setores" />
+        <button type="button" id="vendas-btn-dividir" class="btn btn-secondary">➗ Dividir</button>
+        <button type="button" id="vendas-btn-apagar" class="btn btn-secondary">🧹 Apagar</button>
+        <button type="button" id="vendas-btn-medir" class="btn btn-secondary">📏 Medir distância</button>
+        <span id="vendas-selection-stats" class="selection-stats" hidden></span>
+        <span id="vendas-measure-stats" class="selection-stats" hidden></span>
+        <span id="vendas-pins-warning" class="pins-warning" hidden></span>
+        <button type="button" id="vendas-btn-exportar" class="btn btn-primary toolbar-export-btn">📥 Exportar planilha</button>
+      </div>
+      <div id="vendas-mapa-canvas" class="mapa-canvas"></div>
+
+      <div class="resumo-panel" id="vendas-resumo-panel">
+        <div class="resumo-panel-header">
+          <h2>Resumo</h2>
+          <button type="button" id="vendas-resumo-close" class="icon-btn" title="Fechar">✕</button>
+        </div>
+        <div id="vendas-resumo-table-wrap" class="resumo-panel-body"></div>
+      </div>
+
+      <div class="resumo-panel" id="vendas-roteiros-panel">
+        <div class="resumo-panel-header">
+          <h2>Roteiros</h2>
+          <button type="button" id="vendas-roteiros-close" class="icon-btn" title="Fechar">✕</button>
+        </div>
+        <div class="resumo-panel-body">
+          <div class="roteiros-controls">
+            <div class="form-field">
+              <label for="vendas-roteiros-setor-select">Setor / Rota</label>
+              <select id="vendas-roteiros-setor-select" class="text-input"></select>
+            </div>
+            <div class="form-field">
+              <label for="vendas-roteiros-dia-select">Dia</label>
+              <select id="vendas-roteiros-dia-select" class="text-input"></select>
+            </div>
+            <button type="button" id="vendas-btn-ver-rota" class="btn btn-secondary">🗺️ Ver rota no mapa</button>
+            <button type="button" id="vendas-btn-inverter-ordem" class="btn btn-secondary" title="Inverte a ordem de visita das lojas do dia selecionado, recalculando horário de entrada/saída de cada uma">🔄 Inverter ordem</button>
+          </div>
+          <div id="vendas-roteiros-table-wrap" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Totais da rota desenhada no mapa. Preenchido por
+           showVendasRouteSummary() a partir da resposta do OSRM. -->
+      <div class="route-summary" id="vendas-route-summary" hidden>
+        <div class="route-summary-header">
+          <strong>Rota do dia</strong>
+          <button type="button" class="icon-btn" id="vendas-route-summary-close" title="Fechar">✕</button>
+        </div>
+        <ul class="route-summary-list" id="vendas-route-summary-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/vendas-db.js"></script>
+  <script src="js/vendas-schema.js"></script>
+  <script src="js/vendas-sectorization.js"></script>
+  <script src="js/vendas-routing.js"></script>
+  <script src="js/vendas-report.js"></script>
+  <script src="js/roteirizacao-vendas.js"></script>
+</body>
+</html>

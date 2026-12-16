@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Migrar dados para o Supabase</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Acessos</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <h1>Migrar dados do navegador para o Supabase</h1>
+    <p>
+      Os estudos antigos ficam no IndexedDB do navegador, separados por endereço de abertura
+      (<code>file://</code> e <code>http://localhost:3000</code> são dois lugares diferentes).
+      Abra ESTA página pelo mesmo endereço que você usava antes, entre com a sua conta e envie.
+    </p>
+  </div>
+
+  <div class="section-full">
+    <div class="form-card">
+      <h2>1. Enviar para o Supabase</h2>
+      <p class="field-hint">
+        Lê os bancos <code>EverRoutingDB</code> (Operacional, Comercial, Downtrade) e <code>EverVendasDB</code>
+        (Roteirização Vendas) deste endereço e grava no Supabase. Estudos que já foram enviados
+        (mesmo tipo, cliente, nome e data de criação) são pulados, então pode rodar de novo sem duplicar.
+      </p>
+      <div id="legacy-summary" class="field-hint"></div>
+      <label class="field-hint">
+        <input type="checkbox" id="chk-usuarios" />
+        Também cadastrar os usuários antigos como acessos (libera esses e-mails para criarem conta)
+      </label>
+      <br />
+      <button type="button" id="btn-enviar" class="btn btn-primary">☁️ Enviar para o Supabase</button>
+      <div id="send-message" class="alert" hidden></div>
+    </div>
+
+    <div class="form-card">
+      <h2>2. Backup em arquivo (opcional)</h2>
+      <p class="field-hint">
+        Baixe uma cópia em <code>.json</code> do que está neste navegador. Para trazer dados de OUTRO endereço,
+        exporte lá e use <em>Importar arquivo</em> aqui: o arquivo é enviado ao Supabase do mesmo jeito.
+      </p>
+      <button type="button" id="btn-exportar-tudo" class="btn btn-secondary">📤 Baixar backup</button>
+      <div id="export-message" class="alert" hidden></div>
+      <br /><br />
+      <input type="file" id="input-importar-arquivo" accept="application/json" />
+      <button type="button" id="btn-importar-tudo" class="btn btn-secondary">📥 Importar arquivo</button>
+      <div id="import-message" class="alert" hidden></div>
+    </div>
+
+    <div class="form-card">
+      <h2>Endereço atual desta aba</h2>
+      <p class="field-hint" id="current-origin-label"></p>
+    </div>
+  </div>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/legacy-idb.js"></script>
+  <script src="js/migrar-dados.js"></script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Mobilidade</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link is-active" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <h1>Mobilidade</h1>
+    <p>
+      Calcule, via Google Routes (transporte público), quais ônibus, metrô e baldeações são
+      necessários para atender as lojas roteirizadas (Segunda a Sábado) de um setor — ou de
+      todos os setores de uma UF de uma vez — e o custo mensal estimado.
+    </p>
+  </div>
+
+  <div class="section-full">
+    <div class="report-picker-grid mobilidade-picker-grid">
+      <div class="form-field">
+        <label for="mob-cliente-picker">Cliente</label>
+        <select id="mob-cliente-picker" class="text-input"></select>
+      </div>
+      <div class="form-field">
+        <label for="mob-study-picker">Estudo</label>
+        <select id="mob-study-picker" class="text-input"></select>
+      </div>
+      <div class="form-field">
+        <label for="mob-uf-filter">UF</label>
+        <select id="mob-uf-filter" class="text-input"></select>
+      </div>
+      <div class="form-field">
+        <label for="mob-modal-filter">Modal</label>
+        <select id="mob-modal-filter" class="text-input">
+          <option value="VT">VT (Transporte Público)</option>
+          <option value="Motorizado">Motorizado</option>
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="mob-setor-scope">Setor</label>
+        <select id="mob-setor-scope" class="text-input"></select>
+      </div>
+      <div class="form-field">
+        <label for="mob-cross-day-filter">Considerar deslocamento em dias diferentes?</label>
+        <select id="mob-cross-day-filter" class="text-input">
+          <option value="nao">Não</option>
+          <option value="sim">Sim</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="mob-km-rate">R$ por KM (Motorizado)</label>
+        <input type="number" id="mob-km-rate" class="text-input" min="0" step="0.01" placeholder="Ex: 0.80" />
+        <p class="field-hint">Usado para estimar o custo de quem roda de moto/carro próprio (perfil Hunter). Deixe em branco para não calcular custo, só distância/tempo.</p>
+      </div>
+    </div>
+
+    <div id="mob-empty" class="empty-state">
+      Selecione cliente, estudo, UF e modal para habilitar o cálculo.
+    </div>
+
+    <div id="mob-scope-panel" hidden>
+      <div class="filter-toolbar">
+        <button type="button" id="mob-calcular-btn" class="btn btn-primary">
+          🚌 Calcular mobilidade (Google Routes)
+        </button>
+        <span id="mob-progress" class="filter-summary" hidden></span>
+      </div>
+
+      <div id="mob-alert" class="alert" hidden></div>
+
+      <p class="field-hint">
+        Calcula todos os dias roteirizados (Segunda a Sábado) do(s) setor(es) selecionado(s) de
+        uma vez. Deixe "Setor" em "Todos os setores" para rodar o processo completo de toda a
+        UF/Modal filtrados. Cada loja mostra o trecho de <strong>saída</strong> dela até a
+        próxima (não o de chegada) — por isso a última loja de cada sequência fica vazia nas
+        colunas de linhas/custo/tempo: a jornada terminou ali, não há próximo trecho a percorrer.
+        Para setores <strong>VT</strong>, traz as linhas de ônibus/metrô necessárias, o custo
+        mensal estimado — tarifa do trecho de saída × Frequência da loja × 4,33 semanas/mês — e o
+        tempo desse trecho; quando o Google não retorna tarifa/tempo (comum em sistemas
+        municipais de ônibus no Brasil), o valor fica marcado como "indisponível" em vez de
+        assumir zero. Para setores <strong>Motorizado</strong>, em vez de linhas/custo/tempo VT,
+        traz a distância e o tempo de moto do trecho de saída — métricas independentes das de VT.
+        "Considerar deslocamento em dias diferentes?" define se o trecho entre a última loja de
+        um dia roteirizado e a primeira do próximo (ex.: última de Segunda → primeira de Terça)
+        também é calculado ("Sim") ou se cada dia é tratado isoladamente, sem ligação entre eles
+        ("Não", padrão). Em ambos os casos, a última loja de cada dia ganha também um trecho de
+        volta para casa do colaborador cadastrado geograficamente mais próximo do setor (quando
+        o estudo tem colaboradores com coordenadas cadastradas). Cada trecho consultado é uma
+        chamada paga à API do Google Routes.
+      </p>
+
+      <div id="mob-results" hidden>
+        <div class="filter-toolbar">
+          <div class="form-field toolbar-input">
+            <label for="mob-view-setor-filter">Setor</label>
+            <select id="mob-view-setor-filter" class="text-input"></select>
+          </div>
+          <div class="form-field toolbar-input">
+            <label for="mob-view-dia-filter">Dia</label>
+            <select id="mob-view-dia-filter" class="text-input"></select>
+          </div>
+          <button type="button" id="mob-limpar-filtros-btn" class="btn btn-secondary">Limpar filtros</button>
+          <button type="button" id="mob-exportar-btn" class="btn btn-primary toolbar-export-btn">📥 Exportar Excel</button>
+          <span id="mob-filter-summary" class="filter-summary"></span>
+        </div>
+
+        <div class="stat-card-grid" id="mob-stat-grid"></div>
+
+        <div class="table-wrap">
+          <table class="data-table table-fit" id="mob-route-table"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização &middot; MVP em desenvolvimento
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/schema.js"></script>
+  <script src="js/sectorization.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/tarifas-consolidado-data.js"></script>
+  <script src="js/tarifas-consolidado.js"></script>
+  <script src="js/mobilidade.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVER | Colaboradores</title>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">E</span>
+      EVER
+      <span class="brand-tagline">Roteirização</span>
+    </a>
+
+    <nav>
+      <ul class="nav-menu">
+        <li><a class="nav-link" href="index.html">Início</a></li>
+        <li><a class="nav-link is-active" href="clientes.html">Menu Clientes</a></li>
+        <li><a class="nav-link" href="usuarios.html">Cadastro de Usuários</a></li>
+        <li><a class="nav-link" href="relatorios.html">Relatórios</a></li>
+        <li><a class="nav-link" href="roteirizacao-vendas.html">Roteirização Vendas</a></li>
+        <li><a class="nav-link" href="mobilidade.html">Mobilidade</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="page-header">
+    <a class="back-link" href="#" id="colab-back-link">&larr; Voltar para o estudo</a>
+    <h1>Colaboradores</h1>
+    <p id="colab-subtitle"></p>
+  </div>
+
+  <div class="section-full">
+    <div class="form-card" id="colab-form-card">
+      <div class="form-field">
+        <label for="colab-file">Escolher arquivo</label>
+        <input type="file" id="colab-file" class="file-input" accept=".xlsx,.xls,.csv" />
+        <p class="field-hint">Selecione a planilha com as colunas de colaboradores.</p>
+      </div>
+
+      <div id="colab-preview" hidden>
+        <p class="field-hint" id="colab-preview-summary"></p>
+        <div class="table-wrap">
+          <table class="data-table" id="colab-preview-table"></table>
+        </div>
+      </div>
+
+      <div id="colab-message" class="alert" hidden></div>
+
+      <button type="button" id="btn-salvar-colab" class="btn btn-primary" disabled>Salvar Colaboradores</button>
+    </div>
+
+    <div class="action-bar" style="padding: 0; margin: 24px 0 16px;">
+      <button type="button" id="btn-buscar-coord-colab" class="btn btn-secondary">🗺️ Buscar coordenadas dos selecionados</button>
+      <button type="button" id="btn-excluir-colab" class="btn btn-secondary">🧹 Excluir selecionados</button>
+    </div>
+
+    <div id="colab-empty" class="empty-state" hidden>Nenhum colaborador cadastrado ainda.</div>
+    <div class="table-wrap">
+      <table class="data-table editable-table table-fit" id="colab-table"></table>
+    </div>
+  </div>
+
+  <footer class="footer">
+    EVER &middot; Sistema de Roteirização &middot; MVP em desenvolvimento
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/schema.js"></script>
+  <script src="js/colaboradores.js"></script>
+</body>
+</html>
