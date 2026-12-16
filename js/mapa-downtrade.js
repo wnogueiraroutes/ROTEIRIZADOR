@@ -627,40 +627,23 @@ function runDowntradeDividirClick() {
   }
   clearDowntradeDrawSelection();
 
-  window.alert(groupRowsTotalCount(groups) + " loja(s) divididas em " + groups.length + " setor(es).");
+  window.alert(groupRowsTotalCount(groups) + " loja(s) divididas em " + groups.length + " setor(es)." +
+    (groups.length !== qtd ? "\n\n" + mensagemSetoresExtras(qtd, groups.length, downtradeCurrentStudy.premissas.raioKm) : ""));
 
   function groupRowsTotalCount(gs) {
     return gs.reduce(function (sum, g) { return sum + g.length; }, 0);
   }
 }
 
-/** Geographically compact split into `qtd` groups, via the same balanced
-    Voronoi/Lloyd partition the automatic Setorização engine uses
-    (downtradeVoronoiBalancedGroups, js/downtrade-sectorization.js) —
-    every store is assigned to whichever of `qtd` spread-out centroids
-    it's closest to, across the WHOLE selection at once and recomputed
-    repeatedly, then rebalanced. This is genuinely two-dimensional, so it
-    never depends on picking "the" widest axis the way a recursive
-    1-axis split does — on real, unevenly-dense selections that kind of
-    split can end up picking the SAME axis at every level (because
-    density, not just shape, keeps one side of every cut heavier), which
-    produces parallel bands no matter how many times it recurses.
-    Dividir balances by STORE COUNT (not workload) — same "roughly
-    rows.length/qtd stores each" contract the tool has always had.
-
-    No radius gate is passed here on purpose: Dividir has always produced
-    EXACTLY `qtd` groups from whatever the user lassoed, trusting their
-    own judgment of the selection — unlike automatic Setorização's
-    "Raio máximo de atendimento", which is a hard business rule.
-    Passing that premissa's raioKm here would let the shared helper's
-    radius safety net silently split a too-small `qtd` for a
-    wide-spread selection into far MORE than `qtd` groups (most of them
-    stray singletons) instead of the exact count the user asked for. */
+/** Divide a seleção em blocos (js/blocos.js), equilibrando a quantidade de lojas. */
 function downtradeGrowBalancedGroups(rows, qtd) {
-  if (qtd <= 1 || rows.length <= 1) {
-    return [rows];
-  }
-  return downtradeVoronoiBalancedGroups(rows, qtd, Infinity, Infinity, function () { return 1; });
+  return formarBlocos(rows, {
+    quantidade: qtd,
+    peso: function () { return 1; },
+    posicao: function (row) { return { lat: row.Latitude, lon: row.Longitude }; },
+    regiao: function (row) { return chaveMesorregiao(row.UF, row.Cidade); },
+    raioKm: downtradeCurrentStudy.premissas.raioKm
+  });
 }
 
 function downtradeReconcileOldDowntradeSectors(oldNumbers) {

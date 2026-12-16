@@ -1593,7 +1593,16 @@ function runVendasDividirClick() {
   var cargaMax = vendasCurrentStudy.premissas.cargaHorariaMaxSetor;
   var raioMax = vendasCurrentStudy.premissas.raioMaximoAtendimento;
 
-  var groups = growBalancedSectors(geoRows, qtd, function (row) { return row.CARGA_SEMANAL; }, raioMax);
+  var groups = formarBlocos(geoRows, {
+    quantidade: qtd,
+    peso: function (row) { return row.CARGA_SEMANAL; },
+    posicao: function (row) {
+      var c = parseCoordenadas(row["Coordenadas"]);
+      return { lat: c.lat, lon: c.lon };
+    },
+    regiao: function (row) { return chaveMesorregiao(row["Estado"], row["Cidade"]); },
+    raioKm: raioMax
+  });
   distributeFlatRowsRoundRobin(groups, flatRows);
 
   var nextNumber = getNextVendasSectorNumber();
@@ -1639,7 +1648,8 @@ function runVendasDividirClick() {
   }
   clearVendasDrawSelection();
 
-  window.alert(qtd + " novo(s) setor(es) criado(s) a partir da seleção.");
+  window.alert(groups.length + " novo(s) setor(es) criado(s) a partir da seleção." +
+    (groups.length !== qtd ? "\n\n" + mensagemSetoresExtras(qtd, groups.length, raioMax) : ""));
 }
 
 /* ---------- Atribuir ao setor (moves the Desenhar selection into a chosen sector) ---------- */

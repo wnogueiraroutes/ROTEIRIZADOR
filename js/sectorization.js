@@ -158,88 +158,6 @@ function findDuplicateStoreGroups(rows) {
 }
 
 /**
- * Greedily builds clusters from a pool of store indices: each cluster
- * starts from one seed store and keeps absorbing whichever remaining
- * store is closest to ANY store already in the cluster (not to the
- * cluster's centroid, which drifts as members are added and can pull
- * growth toward a store that's actually far from every real member —
- * a classic cause of a sector that looks scattered across the map
- * instead of a compact blob), subject to two independent distance
- * gates — BOTH must hold, not just one:
- *   1. distance to the cluster's own centroid <= radiusKm (bounds the
- *      sector's overall footprint around a central point);
- *   2. distance to the NEAREST store already in the cluster <= radiusKm
- *      too (a "no big empty-gap jump" guard — without it, a candidate
- *      that's merely still within radiusKm of the centroid could sit
- *      way beyond radiusKm from every actual neighbor, stretching the
- *      cluster across an empty gap toward a distant, unrelated pocket
- *      of stores).
- * A cluster also can't push its total past maxHours, and is only
- * accepted once it reaches minHours; otherwise its stores are returned
- * as "leftover" for the next phase to try.
- */
-function buildClustersForPhase(rows, poolInput, maxHours, minHours, radiusKm) {
-  var clusters = [];
-  var pool = poolInput.slice();
-  var leftover = [];
-
-  while (pool.length > 0) {
-    var seedIndex = pool.shift();
-    var clusterIndices = [seedIndex];
-    var clusterHours = computeWeeklyHours(rows[seedIndex]);
-
-    var addedSomething = true;
-    while (addedSomething && clusterHours < maxHours) {
-      addedSomething = false;
-      var centroid = computeCentroid(rows, clusterIndices);
-      var clusterRows = clusterIndices.map(function (index) { return rows[index]; });
-      var bestPoolPosition = -1;
-      var bestDistance = Infinity;
-
-      for (var i = 0; i < pool.length; i++) {
-        var row = rows[pool[i]];
-        var distanceToCentroid = haversineDistanceKm(centroid.lat, centroid.lon, row.LATITUDE, row.LONGITUDE);
-        var hoursIfAdded = clusterHours + computeWeeklyHours(row);
-
-        if (distanceToCentroid > radiusKm || hoursIfAdded > maxHours) {
-          continue;
-        }
-
-        var nearestMemberDistance = computeNearestMemberDistanceKm(clusterRows, row);
-        if (nearestMemberDistance > radiusKm) {
-          continue;
-        }
-
-        var clusterRadiusIfAdded = computeClusterRadiusKm(rows, clusterIndices.concat([pool[i]]));
-        if (clusterRadiusIfAdded > radiusKm) {
-          continue;
-        }
-
-        if (nearestMemberDistance < bestDistance) {
-          bestDistance = nearestMemberDistance;
-          bestPoolPosition = i;
-        }
-      }
-
-      if (bestPoolPosition !== -1) {
-        var addedIndex = pool.splice(bestPoolPosition, 1)[0];
-        clusterIndices.push(addedIndex);
-        clusterHours += computeWeeklyHours(rows[addedIndex]);
-        addedSomething = true;
-      }
-    }
-
-    if (clusterHours >= minHours) {
-      clusters.push({ indices: clusterIndices, hours: clusterHours });
-    } else {
-      leftover = leftover.concat(clusterIndices);
-    }
-  }
-
-  return { clusters: clusters, leftover: leftover };
-}
-
-/**
  * Builds exactly `groupCount` geographically compact groups out of
  * `items` (groupCount <= items.length) via recursive weighted
  * bisection — the same rationale Roteirização Vendas' own Setorização
@@ -1131,16 +1049,45 @@ function runSectorization(rows, params) {
     }
   });
 
-  var phaseFullTimeVT = buildClustersForPhase(rows, candidateIndices, params.maxFullTime, params.minHours, params.radiusVT);
-  var phasePartTimeVT = buildClustersForPhase(rows, phaseFullTimeVT.leftover, params.maxPartTime, params.minHours, params.radiusVT);
-  var phaseFullTimeMotorizado = buildClustersForPhase(
-    rows,
-    phasePartTimeVT.leftover,
-    params.maxFullTime,
-    params.minHours,
-    params.radiusMotorizado
-  );
-  var semSetorIndices = phaseFullTimeMotorizado.leftover;
+  /* Blocos por mesorregião e raio (js/blocos.js). Primeiro VT; o que não
+     fecha a carga mínima tenta o raio motorizado. Antes de virar "Sem
+     Setor", cada loja ainda tenta entrar num bloco vizinho. */
+  function opcoesBlocos(raioKm) {
+    return {
+      peso: function (index) { return computeWeeklyHours(rows[index]); },
+      posicao: function (index) { return { lat: rows[index].LATITUDE, lon: rows[index].LONGITUDE }; },
+      regiao: function (index) { return chaveMesorregiao(rows[index].UF, rows[index].CIDADE); },
+      raioKm: raioKm,
+      pesoMax: params.maxFullTime
+    };
+  }
+
+  function montarFase(indices, raioKm) {
+    var aceitos = [];
+    var sobra = [];
+    formarBlocos(indices, opcoesBlocos(raioKm)).forEach(function (bloco) {
+      var horas = bloco.reduce(function (soma, index) { return soma + computeWeeklyHours(rows[index]); }, 0);
+      if (horas >= params.minHours) {
+        aceitos.push(bloco);
+      } else {
+        sobra = sobra.concat(bloco);
+      }
+    });
+    sobra = absorverSobras(aceitos, sobra, opcoesBlocos(raioKm));
+    return {
+      clusters: aceitos.map(function (bloco) {
+        return {
+          indices: bloco,
+          hours: bloco.reduce(function (soma, index) { return soma + computeWeeklyHours(rows[index]); }, 0)
+        };
+      }),
+      leftover: sobra
+    };
+  }
+
+  var faseVT = montarFase(candidateIndices, params.radiusVT);
+  var faseMotorizado = montarFase(faseVT.leftover, params.radiusMotorizado);
+  var semSetorIndices = faseMotorizado.leftover;
 
   var sectors = [];
   var sectorNumber = 1;
@@ -1190,9 +1137,8 @@ function runSectorization(rows, params) {
     });
   }
 
-  commitClusters(phaseFullTimeVT.clusters, "VT");
-  commitClusters(phasePartTimeVT.clusters, "VT");
-  commitClusters(phaseFullTimeMotorizado.clusters, "Motorizado");
+  commitClusters(faseVT.clusters, "VT");
+  commitClusters(faseMotorizado.clusters, "Motorizado");
 
   /* Stores that never reached the minimum workload are still split by
      UF and by the motorized radius, instead of one single catch-all
@@ -1210,7 +1156,15 @@ function runSectorization(rows, params) {
     Object.keys(byUf).sort(function (a, b) {
       return a.localeCompare(b, "pt-BR");
     }).forEach(function (uf) {
-      var ufResult = buildClustersForPhase(rows, byUf[uf], Infinity, 0, params.radiusMotorizado);
+      var opcoesSemSetor = opcoesBlocos(params.radiusMotorizado);
+      var ufResult = {
+        clusters: formarBlocos(byUf[uf], opcoesSemSetor).map(function (bloco) {
+          return {
+            indices: bloco,
+            hours: bloco.reduce(function (soma, index) { return soma + computeWeeklyHours(rows[index]); }, 0)
+          };
+        })
+      };
 
       ufResult.clusters.forEach(function (cluster) {
         var radiusKm = computeClusterRadiusKm(rows, cluster.indices);

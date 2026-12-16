@@ -1850,9 +1850,13 @@ function runDividirClick() {
     }
   });
 
-  var groups = exactMode
-    ? growExactWeightGroups(lastSelectedRows, qtd, computeWeeklyHours)
-    : growProximityGroups(lastSelectedRows, qtd, computeWeeklyHours, params.radiusMotorizado);
+  var groups = formarBlocos(lastSelectedRows, {
+    quantidade: qtd,
+    peso: computeWeeklyHours,
+    posicao: function (row) { return { lat: row.LATITUDE, lon: row.LONGITUDE }; },
+    regiao: function (row) { return chaveMesorregiao(row.UF, row.CIDADE); },
+    raioKm: params.radiusMotorizado
+  });
 
   var nextNumber = getNextSectorNumber();
   var colorIndex = currentStudy.sectors.filter(function (s) { return s.attended; }).length;
@@ -1948,13 +1952,15 @@ function runDividirClick() {
     if (worstDeviation > EXACT_DIVISION_DISPLAY_HOURS) {
       message +=
         "\nO total fecha, mas as horas de cada loja não permitem cravar o alvo em todos os setores " +
-        "mantendo cada um geograficamente contínuo.";
+        "mantendo cada um em bloco, dentro do raio e da mesorregião.";
     }
     if (overCap > 0) {
       message += "\n" + overCap + " setor(es) ficaram acima do teto de " + formatHoursPtBr(params.maxFullTime) + "h.";
     }
-  } else if (groups.length !== qtd) {
-    message += "\n\nAtenção: foram pedidos " + qtd + ", mas a distribuição das horas só permitiu " + groups.length + ".";
+  }
+
+  if (groups.length !== qtd) {
+    message += "\n\n" + mensagemSetoresExtras(qtd, groups.length, params.radiusMotorizado);
   }
 
   message += buildDuplicateFixMessage(duplicateFix);
@@ -2182,6 +2188,13 @@ function enforceDuplicateStoreSeparation() {
         }
         var memberRows = rows.filter(function (r) { return r["SETOR SISTEMA"] === sector.number; });
         if (memberRows.length === 0) {
+          return;
+        }
+        /* A troca automática também respeita mesorregião e raio máximo. */
+        var mesmaMeso = memberRows.every(function (r) {
+          return chaveMesorregiao(r.UF, r.CIDADE) === chaveMesorregiao(row.UF, row.CIDADE);
+        });
+        if (!mesmaMeso || (params.radiusMotorizado > 0 && computeGroupRadiusKm(memberRows.concat([row])) > params.radiusMotorizado)) {
           return;
         }
         var centroid = computeCentroid(memberRows, memberRows.map(function (_, i) { return i; }));

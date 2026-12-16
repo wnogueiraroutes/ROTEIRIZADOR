@@ -45,6 +45,17 @@ function regiaoDe(uf, cidade) {
   };
 }
 
+/** Chave que a divisão usa para não misturar mesorregiões. */
+function chaveMesorregiao(uf, cidade) {
+  var info = regiaoDe(uf, cidade);
+  return info.uf + "|" + info.meso;
+}
+
+function mensagemSetoresExtras(pedidos, criados, raioKm) {
+  return "Foram pedidos " + pedidos + " setor(es) e criados " + criados + ": não é possível menos sem " +
+    (raioKm > 0 ? "passar do raio máximo de " + raioKm + " km ou " : "") + "misturar mesorregiões.";
+}
+
 var REGIAO_CAMPOS = [
   { campo: "uf", rotulo: "UF" },
   { campo: "meso", rotulo: "Mesorregião" },
