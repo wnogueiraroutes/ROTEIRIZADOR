@@ -304,10 +304,7 @@ function initDowntradeFiltroRegiao() {
 function initDowntradeMap() {
   downtradeMapInstance = L.map("downtrade-mapa-canvas", { zoomControl: true, dragging: true }).setView([-14.235, -51.925], 4);
 
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_440o_1_ea8bb55dea996152fbf70e89", {
-    attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-    maxZoom: 19
-  }).addTo(downtradeMapInstance);
+  adicionarCamadasBase(downtradeMapInstance);
 
   var coordinates = downtradeCurrentStudy.pdvRows
     .filter(function (row) { return isFilled(row.Latitude) && isFilled(row.Longitude); })
