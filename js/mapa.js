@@ -1407,17 +1407,30 @@ function runInverterOrdemClick() {
     return;
   }
 
-  var inverted = invertRouteOrderForDay(currentStudy, sectorNumber, day);
+  /* Inverts the (week, day) group of the block shown in the table, so
+     what the user sees reversed is exactly what changes. */
+  var blockKey = document.getElementById("roteiros-bloco-select").value;
+  var block = getRouteBlocksForSector(currentStudy, sectorNumber).filter(function (b) {
+    return b.key === blockKey;
+  })[0];
+
+  var inverted = invertRouteOrderForDay(currentStudy, sectorNumber, day, block ? block.week : undefined);
   if (!inverted) {
-    window.alert("É necessário ao menos 2 lojas nesse dia para inverter a ordem.");
+    window.alert("É necessário ao menos 2 lojas nesse dia (nesse bloco) para inverter a ordem.");
     return;
   }
 
   updateStudy(currentStudy).catch(function (error) {
     console.error("Error saving inverted visit order:", error);
+    window.alert(sbExplainError(error));
   });
 
   renderRoteirosTableAndDays();
+
+  /* A route already drawn for this sector/day follows the new order. */
+  if (routingControl) {
+    runVerRotaClick();
+  }
 }
 
 function runVerRotaClick() {

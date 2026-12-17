@@ -23,21 +23,22 @@
       Segunda/Terça/Quarta. This is a soft preference: at 4x/week
       or more, 6 working days don't leave room to avoid every
       adjacency, so it quietly falls back to criteria 1-2 among
-      whatever's left.
-   1. Fill ratio (hours already scheduled / that day's own target
-      hours) — every day is filled in lockstep relative to ITS OWN
-      target, not to the others' absolute hours. This is what
-      makes a shorter Sábado (e.g. half of a normal weekday) actually
-      end up with its own share of visits instead of being starved:
-      without this, the deslocamento margin on the other, longer
-      weekdays alone is enough to swallow most of the Full Time week
-      before Sábado is ever touched.
-   2. Geographic proximity to that day's stores-so-far, but only
-      as a tie-breaker among days within FILL_RATIO_TOLERANCE of
-      each other — this is what keeps nearby cities (e.g. Jacareí
-      and São José dos Campos) landing on the same day instead of
-      scattering, without letting that clustering starve a
-      smaller-target day like Sábado.
+      whatever's left (it is still criterion 0: it wins over 1-3).
+   1. Days still under their soft ceiling (the sector's average
+      utilization + a small slack) before days already past it, so
+      concentrating a city never piles the week onto its first days.
+   2. City cohesion: the day that already attends the store's own
+      city wins; failing that, the day attending the nearest
+      neighboring city. Stores are processed highest frequency
+      first and city by city (nearest neighbor inside the city), so
+      same-frequency stores of a city share the same days, the next
+      city complements a day that has room, and a lower-frequency
+      store slots into a day its city is already visited.
+   3. Fill ratio (hours already scheduled / that day's own target
+      hours) when no day has a geographic reason — every day is
+      filled relative to ITS OWN target, which is what makes a
+      shorter Sábado (e.g. half of a normal weekday) end up with its
+      own share of visits instead of being starved.
    ========================================================= */
 
 var ALL_WEEK_DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -50,10 +51,12 @@ var ROUTING_DESLOCAMENTO_MARGIN_LEGS = 2;
 /* Sticks across re-renders of the route table (setor/dia changes, edits) — null = no sort applied yet. */
 var routeTableCitySort = null;
 
-/* How close two candidate days' fill ratios need to be (as a fraction
-   of each day's own target) before geographic proximity is allowed to
-   decide between them instead. */
-var FILL_RATIO_TOLERANCE = 0.15;
+/* Cohesion by city (see scheduleSector): a neighboring city within this
+   radius counts as "the same area" when deciding which day pulls a store
+   in, and a day is filled up to the sector's average utilization plus this
+   slack before stores start spilling over to the next closest day. */
+var ROUTING_COHESAO_RAIO_KM = 30;
+var ROUTING_COHESAO_FOLGA = 0.04;
 
 /* Replaces the old fixed escala presets (6x1 integral/meio período, 5x2,
    4x3): instead of picking one of those shapes, the user flags which days
@@ -320,8 +323,27 @@ function computeDeslocamentoMargin(sectorRows) {
   return (total / sectorRows.length) * ROUTING_DESLOCAMENTO_MARGIN_LEGS;
 }
 
+/**
+ * Agenda as lojas de um setor nos dias de trabalho. A ideia central é a
+ * COESÃO GEOGRÁFICA POR CIDADE:
+ *
+ *  - Lojas de mesma frequência da mesma cidade caem nos MESMOS dias (o
+ *    "padrão de dias" é aberto pela primeira loja da cidade e as
+ *    seguintes entram nele enquanto houver folga);
+ *  - quando o dia enche (ou a cidade acaba), completa-se com a cidade
+ *    vizinha mais próxima, em vez de abrir um dia novo do outro lado do
+ *    setor — menos deslocamento;
+ *  - dentro da cidade as lojas são tratadas na ordem do vizinho mais
+ *    próximo, e uma loja de frequência menor não abre dia novo: ela
+ *    entra num dia em que a cidade já é atendida.
+ *
+ * Por isso as lojas são processadas da MAIOR frequência para a menor
+ * (a de maior frequência define os dias; as demais se encaixam nelas) e,
+ * dentro de cada frequência, cidade por cidade.
+ */
 function scheduleSector(sectorRows, workingDays, dayHours) {
   var margin = computeDeslocamentoMargin(sectorRows);
+  var joinLimits = computeJoinLimits(sectorRows, workingDays, dayHours);
 
   var weeklyRows = [];
   var biweeklyRows = [];
@@ -339,39 +361,42 @@ function scheduleSector(sectorRows, workingDays, dayHours) {
   });
 
   /* Weekly stores repeat every week, so they're scheduled first as the
-     recurring baseline load each working day carries. dayGeoState
-     tracks each day's running centroid so later stores can be pulled
-     toward whichever day is already geographically closest to them. */
+     recurring baseline load each working day carries. dayStores keeps
+     the stores already placed on each day so later stores can be pulled
+     toward the day that already visits their city (or the nearest one). */
   var dayLoads = {};
+  var dayStores = {};
   workingDays.forEach(function (day) {
     dayLoads[day] = 0;
+    dayStores[day] = [];
   });
-  var dayGeoState = createDayGeoState(workingDays);
 
-  orderRowsByProximity(weeklyRows).forEach(function (row) {
+  orderRowsForScheduling(weeklyRows).forEach(function (item) {
+    var row = item.row;
     var visitsNeeded = Math.max(1, Math.round(row.FREQUENCIA || 1));
     var visitHours = (row["TEMPO VISITA"] || 0) + (row.DESLOCAMENTO || 0);
     var usedDays = [];
 
     for (var v = 0; v < visitsNeeded && usedDays.length < workingDays.length; v++) {
-      var day = pickClosestDay(workingDays, dayLoads, dayHours, visitHours, usedDays, dayGeoState, row, margin);
+      var day = pickClosestDay(workingDays, dayLoads, dayHours, joinLimits, visitHours, item.groupHours, usedDays, dayStores, row, margin);
       dayLoads[day] += visitHours;
-      updateDayGeoState(dayGeoState, day, row);
+      dayStores[day].push(row);
       usedDays.push(day);
       row.ROTEIRO_SLOTS.push({ week: null, day: day });
     }
   });
 
   /* Quinzenal stores only need one of the 2 weeks in their cycle; each
-     week's capacity AND geographic centroid start from the weekly
-     baseline above, since that baseline repeats every week regardless. */
+     week's capacity AND store list start from the weekly baseline above,
+     since that baseline repeats every week regardless. */
   var biweeklyWeekLoads = { 1: cloneDayLoads(dayLoads), 2: cloneDayLoads(dayLoads) };
-  var biweeklyGeoState = { 1: cloneDayGeoState(dayGeoState), 2: cloneDayGeoState(dayGeoState) };
-  orderRowsByProximity(biweeklyRows).forEach(function (row) {
+  var biweeklyStores = { 1: cloneDayStores(dayStores), 2: cloneDayStores(dayStores) };
+  orderRowsForScheduling(biweeklyRows).forEach(function (item) {
+    var row = item.row;
     var visitHours = (row["TEMPO VISITA"] || 0) + (row.DESLOCAMENTO || 0);
-    var slot = pickClosestWeekDay([1, 2], workingDays, biweeklyWeekLoads, dayHours, visitHours, biweeklyGeoState, row, margin);
+    var slot = pickClosestWeekDay([1, 2], workingDays, biweeklyWeekLoads, dayHours, joinLimits, visitHours, item.groupHours, biweeklyStores, row, margin);
     biweeklyWeekLoads[slot.week][slot.day] += visitHours;
-    updateDayGeoState(biweeklyGeoState[slot.week], slot.day, row);
+    biweeklyStores[slot.week][slot.day].push(row);
     row.ROTEIRO_SLOTS.push(slot);
   });
 
@@ -383,17 +408,18 @@ function scheduleSector(sectorRows, workingDays, dayHours) {
     3: cloneDayLoads(biweeklyWeekLoads[1]),
     4: cloneDayLoads(biweeklyWeekLoads[2])
   };
-  var monthlyGeoState = {
-    1: cloneDayGeoState(biweeklyGeoState[1]),
-    2: cloneDayGeoState(biweeklyGeoState[2]),
-    3: cloneDayGeoState(biweeklyGeoState[1]),
-    4: cloneDayGeoState(biweeklyGeoState[2])
+  var monthlyStores = {
+    1: cloneDayStores(biweeklyStores[1]),
+    2: cloneDayStores(biweeklyStores[2]),
+    3: cloneDayStores(biweeklyStores[1]),
+    4: cloneDayStores(biweeklyStores[2])
   };
-  orderRowsByProximity(monthlyRows).forEach(function (row) {
+  orderRowsForScheduling(monthlyRows).forEach(function (item) {
+    var row = item.row;
     var visitHours = (row["TEMPO VISITA"] || 0) + (row.DESLOCAMENTO || 0);
-    var slot = pickClosestWeekDay([1, 2, 3, 4], workingDays, monthlyWeekLoads, dayHours, visitHours, monthlyGeoState, row, margin);
+    var slot = pickClosestWeekDay([1, 2, 3, 4], workingDays, monthlyWeekLoads, dayHours, joinLimits, visitHours, item.groupHours, monthlyStores, row, margin);
     monthlyWeekLoads[slot.week][slot.day] += visitHours;
-    updateDayGeoState(monthlyGeoState[slot.week], slot.day, row);
+    monthlyStores[slot.week][slot.day].push(row);
     row.ROTEIRO_SLOTS.push(slot);
   });
 
@@ -401,11 +427,86 @@ function scheduleSector(sectorRows, workingDays, dayHours) {
 }
 
 /**
+ * Soft per-day ceiling used to decide when a day is "full enough" to
+ * stop pulling more stores onto it. Without it, concentrating a city on
+ * its days would pile everything on the first days and leave the last
+ * ones empty; with it, every day is filled up to the sector's AVERAGE
+ * utilization (+ROUTING_COHESAO_FOLGA) and the remainder spills to the
+ * next closest day. The hard limit (dayHours + deslocamento margin) is
+ * still the one that rejects a day outright.
+ */
+function computeJoinLimits(sectorRows, workingDays, dayHours) {
+  var demand = 0;
+  sectorRows.forEach(function (row) {
+    var hours = (row["TEMPO VISITA"] || 0) + (row.DESLOCAMENTO || 0);
+    var category = classifyVisitFrequency(row.FREQUENCIA || 0);
+    if (category === "quinzenal") {
+      demand += hours / 2;
+    } else if (category === "mensal") {
+      demand += hours / 4;
+    } else {
+      demand += hours * Math.max(1, Math.round(row.FREQUENCIA || 1));
+    }
+  });
+
+  var capacity = workingDays.reduce(function (sum, day) {
+    return sum + (dayHours[day] || 0);
+  }, 0);
+  var utilization = capacity > 0 ? demand / capacity : 1;
+  var ratio = Math.min(1, utilization + ROUTING_COHESAO_FOLGA);
+
+  var limits = {};
+  workingDays.forEach(function (day) {
+    limits[day] = (dayHours[day] || 0) * ratio;
+  });
+  return limits;
+}
+
+/**
+ * Scheduling sequence: highest frequency first (it defines which days a
+ * city is attended; lower frequencies slot into those days), and inside
+ * each frequency city by city, nearest neighbor first. Each item also
+ * carries `groupHours`: the hours ONE visit of every same-frequency
+ * store of that city adds up to, i.e. what the city needs from a day.
+ */
+function orderRowsForScheduling(rowsList) {
+  var byFrequency = {};
+  var frequencies = [];
+  rowsList.forEach(function (row) {
+    var key = String(row.FREQUENCIA || 0);
+    if (!byFrequency[key]) {
+      byFrequency[key] = [];
+      frequencies.push(key);
+    }
+    byFrequency[key].push(row);
+  });
+
+  frequencies.sort(function (a, b) {
+    return Number(b) - Number(a);
+  });
+
+  var ordered = [];
+  frequencies.forEach(function (key) {
+    var cityHours = {};
+    byFrequency[key].forEach(function (row) {
+      var cityKey = getRowCityKey(row);
+      cityHours[cityKey] = (cityHours[cityKey] || 0) + (row["TEMPO VISITA"] || 0) + (row.DESLOCAMENTO || 0);
+    });
+
+    orderRowsByCityProximity(byFrequency[key]).forEach(function (row) {
+      ordered.push({ row: row, groupHours: cityHours[getRowCityKey(row)] });
+    });
+  });
+  return ordered;
+}
+
+/**
  * For every (week, day) combination, figures out a sensible visiting
- * sequence (nearest-neighbor path) among the stores scheduled there,
- * and stamps that position onto each slot as `.order` (1, 2, 3...) —
- * this is what the route table and the store popup show instead of a
- * plain checkmark, and the order the map's road route follows.
+ * sequence among the stores scheduled there — a city is finished before
+ * moving to the next one, nearest neighbor inside each city — and
+ * stamps that position onto each slot as `.order` (1, 2, 3...) — this is
+ * what the route table and the store popup show instead of a plain
+ * checkmark, and the order the map's road route follows.
  */
 function assignVisitOrders(sectorRows) {
   var groups = {};
@@ -425,7 +526,7 @@ function assignVisitOrders(sectorRows) {
     var week = parts[0] === "null" ? null : Number(parts[0]);
     var day = parts[1];
 
-    var ordered = orderRowsByProximity(groups[key]);
+    var ordered = orderRowsByCityProximity(groups[key]);
     ordered.forEach(function (row, index) {
       var slot = row.ROTEIRO_SLOTS.filter(function (s) {
         return s.day === day && s.week === week;
@@ -445,29 +546,13 @@ function cloneDayLoads(loads) {
   return clone;
 }
 
-/** One running centroid per working day, used to pull a store toward whichever day is already closest to it. */
-function createDayGeoState(days) {
-  var state = {};
-  days.forEach(function (day) {
-    state[day] = { count: 0, lat: 0, lon: 0 };
-  });
-  return state;
-}
-
-function cloneDayGeoState(state) {
+/** Copy of a day -> stores map (the arrays are copied, the store objects are shared). */
+function cloneDayStores(stores) {
   var clone = {};
-  Object.keys(state).forEach(function (day) {
-    clone[day] = { count: state[day].count, lat: state[day].lat, lon: state[day].lon };
+  Object.keys(stores).forEach(function (day) {
+    clone[day] = stores[day].slice();
   });
   return clone;
-}
-
-/** Folds a newly assigned store into that day's running centroid (simple incremental average). */
-function updateDayGeoState(state, day, row) {
-  var entry = state[day];
-  entry.lat = (entry.lat * entry.count + row.LATITUDE) / (entry.count + 1);
-  entry.lon = (entry.lon * entry.count + row.LONGITUDE) / (entry.count + 1);
-  entry.count += 1;
 }
 
 /** True if dayA and dayB are immediately consecutive in ALL_WEEK_DAYS (Sábado and next week's Segunda are NOT, since Sunday is off). */
@@ -475,6 +560,76 @@ function areDaysAdjacent(dayA, dayB) {
   var indexA = ALL_WEEK_DAYS.indexOf(dayA);
   var indexB = ALL_WEEK_DAYS.indexOf(dayB);
   return Math.abs(indexA - indexB) === 1;
+}
+
+/** Straight-line km between two stores; Infinity when either lacks coordinates. */
+function rowDistanceKm(a, b) {
+  var distance = haversineDistanceKm(a.LATITUDE, a.LONGITUDE, b.LATITUDE, b.LONGITUDE);
+  return isFinite(distance) ? distance : Infinity;
+}
+
+/** UF + city without case/accents, so "Sumaré", "SUMARE" and "sumare " are one city. */
+function getRowCityKey(row) {
+  function clean(value) {
+    return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+  }
+  return clean(row.UF) + "|" + clean(row.CIDADE);
+}
+
+/**
+ * How attractive a day is for `row` given the stores it already has:
+ * ~0 when the row's own city is already attended that day (the closer
+ * the store, the lower), the plain distance to the nearest store when a
+ * neighboring city (within ROUTING_COHESAO_RAIO_KM) is, and Infinity
+ * when the day has nothing nearby (an empty day, or a far-away city) —
+ * Infinity means "no geographic reason to pick this day".
+ */
+function getDayAffinityKm(row, storesOfDay) {
+  if (!storesOfDay || storesOfDay.length === 0) {
+    return Infinity;
+  }
+
+  var cityKey = getRowCityKey(row);
+  var nearest = Infinity;
+  var nearestSameCity = Infinity;
+
+  storesOfDay.forEach(function (other) {
+    var distance = rowDistanceKm(row, other);
+    if (distance < nearest) {
+      nearest = distance;
+    }
+    if (distance < nearestSameCity && getRowCityKey(other) === cityKey) {
+      nearestSameCity = distance;
+    }
+  });
+
+  if (nearestSameCity !== Infinity) {
+    return nearestSameCity / 1000;
+  }
+  return nearest <= ROUTING_COHESAO_RAIO_KM ? nearest : Infinity;
+}
+
+/**
+ * True when putting the store on a day would push it past its soft
+ * ceiling. A day that already attends the store's own city only has to
+ * take THIS store (the city's pattern is already there); any other day
+ * (empty, or a neighboring city's) has to take a share of the whole
+ * city's group — otherwise a city would start on a neighbor's day, run
+ * out of room after one store and have its remaining stores opening a
+ * different pattern of days. Capped at half a day so a city bigger than
+ * one day still just asks for a mostly-free day.
+ */
+function isOverJoinLimit(load, limit, visitHours, groupHours, affinity) {
+  var sameCity = affinity < 1;
+  var need = sameCity ? visitHours : Math.max(visitHours, Math.min(groupHours || 0, limit * 0.5));
+  return load + need > limit;
+}
+
+function compareAffinity(a, b) {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
 }
 
 /**
@@ -489,20 +644,18 @@ function areDaysAdjacent(dayA, dayB) {
  *    room for zero adjacency, so this picks whichever remaining day
  *    creates the FEWEST back-to-back pairs (1) rather than the worst
  *    available option (2, a day sandwiched between two used days).
- * 2. Fill ratio (loads/target) — every day is filled in lockstep
- *    relative to ITS OWN target, not to the others' absolute hours.
- *    This is what makes Sábado meio período (a 4h target, half of a
- *    normal 8h weekday) actually end up with ~4h of visits instead of
- *    being starved: without this, the deslocamento margin on the 5
- *    full weekdays alone is enough to swallow an entire Full Time
- *    week before Sábado is ever touched.
- * 3. Geographic proximity to that day's stores-so-far, but only as a
- *    tie-breaker among days within FILL_RATIO_TOLERANCE of each other
- *    — this is what keeps nearby cities (e.g. Jacareí and São José dos
- *    Campos) landing on the same day instead of scattering, without
- *    letting that clustering starve a smaller-target day like Sábado.
+ * 2. Days still under their soft ceiling (computeJoinLimits) before
+ *    days already past it — keeps the week balanced while cities are
+ *    being concentrated.
+ * 3. Geographic affinity (getDayAffinityKm) — the day that already
+ *    attends the store's own city, otherwise the day with the closest
+ *    neighboring city. This is what keeps same-frequency stores of a
+ *    city on the same days and complements them with the next city.
+ * 4. Fill ratio (loads/target) — when no day has a geographic reason,
+ *    the emptiest day relative to ITS OWN target wins, so a short
+ *    Sábado still ends up with its proportional share of visits.
  */
-function pickClosestDay(days, loads, dayHours, visitHours, excludeDays, geoState, row, margin) {
+function pickClosestDay(days, loads, dayHours, joinLimits, visitHours, groupHours, excludeDays, dayStores, row, margin) {
   var candidates = days.filter(function (day) {
     return excludeDays.indexOf(day) === -1;
   });
@@ -514,19 +667,21 @@ function pickClosestDay(days, loads, dayHours, visitHours, excludeDays, geoState
     return loads[day] + visitHours <= dayHours[day] + margin;
   });
   var pool = withinLimit.length > 0 ? withinLimit : candidates;
+  /* Nothing fits: last resort is the least-overloaded day, not the most cohesive one. */
+  var noneFits = withinLimit.length === 0;
 
   var scored = pool.map(function (day) {
     var adjacencyPenalty = excludeDays.filter(function (usedDay) {
       return areDaysAdjacent(day, usedDay);
     }).length;
 
+    var affinity = getDayAffinityKm(row, dayStores[day]);
     return {
       day: day,
       adjacencyPenalty: adjacencyPenalty,
-      fillRatio: loads[day] / dayHours[day],
-      distance: geoState[day].count > 0
-        ? haversineDistanceKm(row.LATITUDE, row.LONGITUDE, geoState[day].lat, geoState[day].lon)
-        : Infinity
+      overJoin: isOverJoinLimit(loads[day], joinLimits[day], visitHours, groupHours, affinity) ? 1 : 0,
+      affinity: affinity,
+      fillRatio: loads[day] / dayHours[day]
     };
   });
 
@@ -534,17 +689,24 @@ function pickClosestDay(days, loads, dayHours, visitHours, excludeDays, geoState
     if (a.adjacencyPenalty !== b.adjacencyPenalty) {
       return a.adjacencyPenalty - b.adjacencyPenalty;
     }
-    if (Math.abs(a.fillRatio - b.fillRatio) > FILL_RATIO_TOLERANCE) {
+    if (noneFits && a.fillRatio !== b.fillRatio) {
       return a.fillRatio - b.fillRatio;
     }
-    return a.distance - b.distance;
+    if (a.overJoin !== b.overJoin) {
+      return a.overJoin - b.overJoin;
+    }
+    var byAffinity = compareAffinity(a.affinity, b.affinity);
+    if (byAffinity !== 0) {
+      return byAffinity;
+    }
+    return a.fillRatio - b.fillRatio;
   });
 
   return scored[0].day;
 }
 
 /** Same idea as pickClosestDay, but choosing across several week options too. */
-function pickClosestWeekDay(weeks, days, weekLoads, dayHours, visitHours, weekGeoState, row, margin) {
+function pickClosestWeekDay(weeks, days, weekLoads, dayHours, joinLimits, visitHours, groupHours, weekStores, row, margin) {
   var allCombos = [];
   weeks.forEach(function (week) {
     days.forEach(function (day) {
@@ -556,54 +718,142 @@ function pickClosestWeekDay(weeks, days, weekLoads, dayHours, visitHours, weekGe
     return weekLoads[combo.week][combo.day] + visitHours <= dayHours[combo.day] + margin;
   });
   var pool = withinLimit.length > 0 ? withinLimit : allCombos;
+  var noneFits = withinLimit.length === 0;
 
   var scored = pool.map(function (combo) {
-    var geo = weekGeoState[combo.week][combo.day];
+    var load = weekLoads[combo.week][combo.day];
+    var affinity = getDayAffinityKm(row, weekStores[combo.week][combo.day]);
     return {
       week: combo.week,
       day: combo.day,
-      fillRatio: weekLoads[combo.week][combo.day] / dayHours[combo.day],
-      distance: geo.count > 0
-        ? haversineDistanceKm(row.LATITUDE, row.LONGITUDE, geo.lat, geo.lon)
-        : Infinity
+      overJoin: isOverJoinLimit(load, joinLimits[combo.day], visitHours, groupHours, affinity) ? 1 : 0,
+      affinity: affinity,
+      fillRatio: load / dayHours[combo.day]
     };
   });
 
   scored.sort(function (a, b) {
-    if (Math.abs(a.fillRatio - b.fillRatio) > FILL_RATIO_TOLERANCE) {
+    if (noneFits && a.fillRatio !== b.fillRatio) {
       return a.fillRatio - b.fillRatio;
     }
-    return a.distance - b.distance;
+    if (a.overJoin !== b.overJoin) {
+      return a.overJoin - b.overJoin;
+    }
+    var byAffinity = compareAffinity(a.affinity, b.affinity);
+    if (byAffinity !== 0) {
+      return byAffinity;
+    }
+    return a.fillRatio - b.fillRatio;
   });
 
   return { week: scored[0].week, day: scored[0].day };
 }
 
-/** Nearest-neighbor ordering so stores placed on the same day end up close together. */
-function orderRowsByProximity(rowsList) {
-  var remaining = rowsList.slice();
-  var ordered = [];
-  if (remaining.length === 0) {
-    return ordered;
+/**
+ * Orders stores city by city: starts at the store farthest from the
+ * group's center (an end of the area, so the path sweeps instead of
+ * starting in the middle), walks that store's city by nearest neighbor,
+ * then moves on to the city whose closest store is nearest to where it
+ * stopped — and so on. A city is never interleaved with another.
+ */
+function orderRowsByCityProximity(rowsList) {
+  if (rowsList.length < 2) {
+    return rowsList.slice();
   }
 
-  var current = remaining.shift();
-  ordered.push(current);
+  var cities = {};
+  var cityKeys = [];
+  var sumLat = 0;
+  var sumLon = 0;
+  var counted = 0;
 
-  while (remaining.length > 0) {
-    var nearestIndex = 0;
-    var nearestDistance = Infinity;
+  rowsList.forEach(function (row) {
+    var key = getRowCityKey(row);
+    if (!cities[key]) {
+      cities[key] = [];
+      cityKeys.push(key);
+    }
+    cities[key].push(row);
+    if (isFinite(row.LATITUDE) && isFinite(row.LONGITUDE)) {
+      sumLat += row.LATITUDE;
+      sumLon += row.LONGITUDE;
+      counted += 1;
+    }
+  });
 
-    for (var i = 0; i < remaining.length; i++) {
-      var distance = haversineDistanceKm(current.LATITUDE, current.LONGITUDE, remaining[i].LATITUDE, remaining[i].LONGITUDE);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestIndex = i;
+  var center = counted > 0 ? { LATITUDE: sumLat / counted, LONGITUDE: sumLon / counted } : null;
+  var startRow = rowsList[0];
+  var startDistance = -1;
+  if (center) {
+    rowsList.forEach(function (row) {
+      var distance = rowDistanceKm(row, center);
+      if (distance !== Infinity && distance > startDistance) {
+        startDistance = distance;
+        startRow = row;
+      }
+    });
+  }
+
+  function nearestIndex(list, from) {
+    var best = 0;
+    var bestDistance = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var distance = rowDistanceKm(from, list[i]);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
       }
     }
+    return best;
+  }
 
-    current = remaining.splice(nearestIndex, 1)[0];
-    ordered.push(current);
+  function nearestCityKey(pending, from) {
+    var bestKey = pending[0];
+    var bestDistance = Infinity;
+    pending.forEach(function (key) {
+      cities[key].forEach(function (row) {
+        var distance = rowDistanceKm(from, row);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestKey = key;
+        }
+      });
+    });
+    return bestKey;
+  }
+
+  var ordered = [];
+  var pending = cityKeys.slice();
+  var currentKey = getRowCityKey(startRow);
+  var last = null;
+
+  while (true) {
+    pending.splice(pending.indexOf(currentKey), 1);
+    var remaining = cities[currentKey].slice();
+
+    if (last === null) {
+      remaining.splice(remaining.indexOf(startRow), 1);
+      last = startRow;
+      ordered.push(last);
+    }
+
+    while (remaining.length > 0) {
+      last = remaining.splice(nearestIndex(remaining, last), 1)[0];
+      ordered.push(last);
+    }
+
+    if (pending.length === 0) {
+      break;
+    }
+    currentKey = nearestCityKey(pending, last);
+    /* First store of the next city = the one closest to where we stopped. */
+    var nextRows = cities[currentKey];
+    var first = nextRows[nearestIndex(nextRows, last)];
+    cities[currentKey] = nextRows.filter(function (row) {
+      return row !== first;
+    });
+    ordered.push(first);
+    last = first;
   }
 
   return ordered;
@@ -960,14 +1210,19 @@ function getSectorDayRows(study, sectorNumber, day) {
  * promoter actually wants to drive. Returns false (does nothing) when
  * there are fewer than 2 stores on that day.
  */
-function invertRouteOrderForDay(study, sectorNumber, day) {
+function invertRouteOrderForDay(study, sectorNumber, day, week) {
+  /* `week` (null = Semanal, 1-4 = a Quinzenal/Mensal week) narrows the
+     inversion to the same (week, day) group the route table shows —
+     visit orders are numbered 1..n INSIDE each (week, day) group, so
+     reversing slots of different weeks together would scramble them.
+     Left undefined, every week of that day is reversed as one list. */
   var slots = [];
   study.rows.forEach(function (row) {
     if (row["SETOR SISTEMA"] !== sectorNumber || !row.ROTEIRO_SLOTS) {
       return;
     }
     var slot = row.ROTEIRO_SLOTS.filter(function (s) {
-      return s.day === day;
+      return s.day === day && (week === undefined || s.week === week);
     })[0];
     if (slot) {
       slots.push(slot);
@@ -978,16 +1233,20 @@ function invertRouteOrderForDay(study, sectorNumber, day) {
     return false;
   }
 
-  slots.sort(function (a, b) {
-    return (a.order || 0) - (b.order || 0);
-  });
-  var orders = slots.map(function (slot) {
-    return slot.order;
-  });
-  orders.reverse();
-  slots.forEach(function (slot, index) {
-    slot.order = orders[index];
-  });
+  /* Stable sort (ties keep their table order) and renumber 1..n, so a
+     group with repeated or skipped numbers (hand edits in the table)
+     still comes out as a clean reversed sequence. */
+  slots
+    .map(function (slot, index) {
+      return { slot: slot, index: index };
+    })
+    .sort(function (a, b) {
+      return ((a.slot.order || 0) - (b.slot.order || 0)) || (a.index - b.index);
+    })
+    .reverse()
+    .forEach(function (item, position) {
+      item.slot.order = position + 1;
+    });
 
   return true;
 }
