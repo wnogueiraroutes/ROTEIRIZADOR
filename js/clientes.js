@@ -353,7 +353,9 @@ function resetForm() {
     opt.classList.toggle("is-selected", index === 0);
   });
   selectedType = "Operacional";
-  document.getElementById("download-downtrade-template-btn").hidden = true;
+  var modeloButton = document.getElementById("modelo-lojas-btn");
+  modeloButton.title = "Baixar modelo de lojas (" + selectedType + ")";
+  modeloButton.setAttribute("aria-label", modeloButton.title);
 
   validateForm();
 }
