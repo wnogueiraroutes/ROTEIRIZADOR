@@ -190,12 +190,12 @@ python scripts/build-tarifas-consolidado.py
 
 ## Links externos
 
-No mapa, **Gerar link externo** grava uma cópia somente-leitura do estudo em `links_externos` e devolve um endereço `mapa.html?linkId=...&token=...` que abre **sem login**. Vale 7 dias (máximo 90) e não acompanha alterações posteriores no estudo. O Admin lista e revoga os links em **Acessos**.
+No mapa, **Gerar link externo** grava uma cópia somente-leitura do estudo em `links_externos` e devolve um endereço `mapa.html?linkId=...` e um **código de acesso** (XXXX-XXXX-XXXX-XXXX) que deve ser enviado por outro canal; quem abre digita o código e entra **sem login**. O código aparece só ao gerar o link e não fica gravado (só o SHA-256). Cinco códigos errados bloqueiam o link por 15 minutos. Rode `supabase/links-codigo.sql` uma vez, antes de publicar esta versão. Vale 7 dias (máximo 90) e não acompanha alterações posteriores no estudo. O Admin lista e revoga os links em **Acessos**.
 
-A leitura pública passa só pela função `obter_link_externo`, que exige id e token corretos; a tabela em si não é legível sem login.
+A leitura pública passa só pela função `obter_link_externo`, que exige o link e o código corretos; a tabela em si não é legível sem login.
 
 ## Limitações conhecidas
 
-- Quem tem o link externo (id + token) vê o estudo até ele expirar ou ser revogado.
+- Quem tem o link externo e o código vê o estudo até ele expirar ou ser revogado.
 - Os dados antigos continuam no IndexedDB do navegador depois de migrados; nada é apagado de lá.
 - O app grava o estudo inteiro (setores e parâmetros) a cada alteração; as lojas e colaboradores são enviados só quando mudam.

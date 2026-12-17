@@ -12,7 +12,7 @@
      quem não é Admin.
 
    Telas públicas (sem login): login.html e o mapa aberto por link
-   externo (mapa.html?linkId=...&token=...), que só lê via a RPC
+   externo (mapa.html?linkId=...; quem abre digita o código de acesso), que só lê via a RPC
    obter_link_externo.
    ========================================================= */
 
@@ -49,7 +49,7 @@ function everIsPublicPage() {
     return true;
   }
   var params = new URLSearchParams(window.location.search);
-  return page === "mapa.html" && Boolean(params.get("linkId") && params.get("token"));
+  return page === "mapa.html" && Boolean(params.get("linkId"));
 }
 
 function everGoToLogin(reason) {

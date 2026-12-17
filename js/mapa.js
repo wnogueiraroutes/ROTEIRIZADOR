@@ -81,7 +81,7 @@ var sectorModalHorasPorDia = null;
 
 document.addEventListener("DOMContentLoaded", function () {
   var shareParams = getShareLinkParamsFromUrl();
-  var studyPromise = shareParams ? fetchSharedStudy(shareParams.linkId, shareParams.token) : loadLocalStudyFromUrl();
+  var studyPromise = shareParams ? abrirLinkExterno(shareParams) : loadLocalStudyFromUrl();
 
   studyPromise
     .then(function (study) {
@@ -155,42 +155,142 @@ function getStudyIdFromUrl() {
   return isNaN(id) ? null : id;
 }
 
-/** Reads the external share-link params (?linkId=&token=) from the URL, or null when this is a normal internal `?id=` load. */
+/** Lê ?linkId= (e, em links antigos, &token=) da URL; null quando é uma abertura normal (?id=). */
 function getShareLinkParamsFromUrl() {
   var params = new URLSearchParams(window.location.search);
   var linkId = params.get("linkId");
-  var token = params.get("token");
-  return linkId && token ? { linkId: linkId, token: token } : null;
+  return linkId ? { linkId: linkId, token: params.get("token") || "" } : null;
 }
 
 /**
- * Fetches a shared study's read-only snapshot from the share-links backend
- * (server/server.js) instead of this browser's own IndexedDB. Resolves the
- * snapshot object, or null (after calling showNotFound itself with a
- * message matching what went wrong) on any failure — expired link, bad
- * token, revoked link, or a network error.
+ * Abre um link externo. O link novo não leva o código: quem abre digita o
+ * código que recebeu por outro canal (lembrado só nesta aba, para o F5 não
+ * pedir de novo). Links antigos ainda trazem o token na própria URL.
  */
-function fetchSharedStudy(linkId, token) {
-  return sb
-    .rpc("obter_link_externo", { p_id: linkId, p_token: token })
-    .then(function (response) {
-      if (!response.error) {
-        return response.data.snapshot;
+function abrirLinkExterno(params) {
+  var chave = "ever-link-" + params.linkId;
+  var lembrado = "";
+  try {
+    lembrado = window.sessionStorage.getItem(chave) || "";
+  } catch (erro) {}
+
+  function tentar(codigo) {
+    return fetchSharedStudy(params.linkId, codigo).then(function (resultado) {
+      if (resultado.estudo) {
+        try {
+          window.sessionStorage.setItem(chave, codigo);
+        } catch (erro) {}
       }
-      var detail = response.error.message || "";
-      var message = "Este link é inválido.";
-      if (detail.indexOf("LINK_EXPIRADO") !== -1) {
-        message = "Este link expirou.";
-      } else if (detail.indexOf("LINK_NAO_ENCONTRADO") !== -1) {
-        message = "Link não encontrado (pode ter sido revogado).";
-      }
-      showNotFound(message);
+      return resultado;
+    });
+  }
+
+  function pedir(aviso) {
+    return pedirCodigoDoLink(aviso).then(function (codigo) {
+      return tentar(codigo).then(function (resultado) {
+        if (resultado.estudo || resultado.fatal) {
+          return resultado;
+        }
+        return pedir(resultado.aviso);
+      });
+    });
+  }
+
+  var inicial = params.token || lembrado;
+  var primeira = inicial ? tentar(inicial) : Promise.resolve({ aviso: "" });
+  return primeira.then(function (resultado) {
+    if (resultado.estudo) {
+      removerPedidoDeCodigo();
+      return resultado.estudo;
+    }
+    if (resultado.fatal) {
+      removerPedidoDeCodigo();
+      showNotFound(resultado.fatal);
       return null;
+    }
+    return pedir(inicial ? resultado.aviso : "").then(function (final) {
+      removerPedidoDeCodigo();
+      if (final.estudo) {
+        return final.estudo;
+      }
+      showNotFound(final.fatal);
+      return null;
+    });
+  });
+}
+
+/** Tela de código de acesso do link externo. Resolve com o texto digitado. */
+function pedirCodigoDoLink(aviso) {
+  var caixa = document.getElementById("link-acesso");
+  if (!caixa) {
+    caixa = document.createElement("div");
+    caixa.id = "link-acesso";
+    caixa.className = "link-acesso";
+    caixa.innerHTML =
+      '<form class="link-acesso-card" autocomplete="off">' +
+      "<h1>Estudo compartilhado</h1>" +
+      "<p>Digite o código de acesso que você recebeu junto com o link.</p>" +
+      '<input type="text" class="text-input" id="link-acesso-codigo" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false" aria-label="Código de acesso" />' +
+      '<p class="link-acesso-aviso" id="link-acesso-aviso" role="alert"></p>' +
+      '<button type="submit" class="btn btn-primary">Abrir</button>' +
+      "</form>";
+    document.body.appendChild(caixa);
+  }
+  document.getElementById("link-acesso-aviso").textContent = aviso || "";
+  var campo = document.getElementById("link-acesso-codigo");
+  campo.value = "";
+  campo.focus();
+
+  return new Promise(function (resolver) {
+    caixa.querySelector("form").onsubmit = function (evento) {
+      evento.preventDefault();
+      if (campo.value.trim()) {
+        resolver(campo.value.trim());
+      }
+    };
+  });
+}
+
+function removerPedidoDeCodigo() {
+  var caixa = document.getElementById("link-acesso");
+  if (caixa) {
+    caixa.remove();
+  }
+}
+
+/**
+ * Pede o estudo compartilhado ao Supabase (RPC obter_link_externo).
+ * Resolve { estudo } quando abriu; { aviso } quando o código está errado (dá para
+ * tentar de novo); ou { fatal } quando o link expirou, foi revogado ou está bloqueado.
+ */
+function fetchSharedStudy(linkId, codigo) {
+  return sb
+    .rpc("obter_link_externo", { p_id: linkId, p_token: codigo })
+    .then(function (response) {
+      if (response.error) {
+        var detail = response.error.message || "";
+        var message = "Este link é inválido.";
+        if (detail.indexOf("LINK_EXPIRADO") !== -1) {
+          message = "Este link expirou.";
+        } else if (detail.indexOf("LINK_NAO_ENCONTRADO") !== -1) {
+          message = "Link não encontrado (pode ter sido revogado).";
+        }
+        return { fatal: message };
+      }
+      var dados = response.data || {};
+      if (dados.snapshot) {
+        return { estudo: dados.snapshot };
+      }
+      if (dados.erro === "LINK_BLOQUEADO") {
+        return { fatal: "Muitas tentativas com código errado. Tente de novo em " + (dados.minutos || 15) + " minuto(s)." };
+      }
+      return {
+        aviso: "Código incorreto." + (dados.restantes >= 0 && dados.restantes < 5 ? " Restam " + dados.restantes + " tentativa(s)." : "")
+      };
     })
     .catch(function (error) {
       console.error("Error loading shared study:", error);
-      showNotFound("Não foi possível carregar este link.");
-      return null;
+      return { fatal: "Não foi possível carregar este link." };
     });
 }
 
@@ -296,7 +396,7 @@ function runGerarLinkClick() {
   writeShareLinkPopup(popup, { loading: true });
 
   /* O link é gravado no Supabase (RPC criar_link_externo) e aberto por
-     qualquer pessoa, sem login, via mapa.html?linkId=...&token=....
+     qualquer pessoa com o link e o código, sem login (mapa.html?linkId=...).
      Aberta direto do disco (file://), a página geraria um endereço que
      ninguém mais consegue abrir -- por isso é avisado antes. */
   if (window.location.protocol === "file:") {
@@ -323,7 +423,7 @@ function runGerarLinkClick() {
       }
       var created = Array.isArray(response.data) ? response.data[0] : response.data;
       var pageUrl = new URL("mapa.html", window.location.href);
-      pageUrl.search = "?linkId=" + created.link_id + "&token=" + encodeURIComponent(created.token);
+      pageUrl.search = "?linkId=" + created.link_id;
       writeShareLinkPopup(popup, { url: pageUrl.href, token: created.token, expiresAt: created.expira_em });
     })
     .catch(function (error) {
@@ -360,10 +460,11 @@ function writeShareLinkPopup(popup, state) {
     var expiresLabel = new Date(state.expiresAt).toLocaleDateString("pt-BR");
     bodyHtml =
       "<p>Link somente leitura gerado — expira em " + expiresLabel + ".</p>" +
-      "<label class=\"slp-label\">Link completo (já inclui o token)</label>" +
+      "<label class=\"slp-label\">Link (não abre sem o código)</label>" +
       "<div class=\"slp-field\"><input type=\"text\" readonly value=\"" + escapeHtml(state.url) + "\" id=\"slp-url\" /><button type=\"button\" data-copy=\"slp-url\">Copiar</button></div>" +
-      "<label class=\"slp-label\">Token de acesso (já embutido no link acima)</label>" +
-      "<div class=\"slp-field\"><input type=\"text\" readonly value=\"" + escapeHtml(state.token) + "\" id=\"slp-token\" /><button type=\"button\" data-copy=\"slp-token\">Copiar</button></div>";
+      "<label class=\"slp-label\">Código de acesso — envie por outro canal (outra mensagem ou ligação)</label>" +
+      "<div class=\"slp-field\"><input type=\"text\" readonly value=\"" + escapeHtml(state.token) + "\" id=\"slp-token\" /><button type=\"button\" data-copy=\"slp-token\">Copiar</button></div>" +
+      "<p style=\"font-size:12px;color:#555;margin-top:12px;\">O código aparece só agora e não pode ser consultado depois. Se perder, revogue este link em Acessos e gere outro.</p>";
   }
 
   popup.document.open();

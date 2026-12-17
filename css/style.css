@@ -2601,3 +2601,11 @@ body > .footer {
 .cor-opcao.is-vizinha { opacity: 0.3; }
 .cor-opcao.is-atual { box-shadow: 0 0 0 2px #111; }
 .cor-aviso { font-size: 11px; color: #b42318; }
+
+/* Código de acesso do link externo */
+.link-acesso { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: #f4f5fb; padding: 16px; }
+.link-acesso-card { width: min(380px, 100%); background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12); display: flex; flex-direction: column; gap: 12px; }
+.link-acesso-card h1 { margin: 0; font-size: 18px; }
+.link-acesso-card p { margin: 0; font-size: 14px; color: var(--color-text-muted); }
+.link-acesso-card .link-acesso-aviso { color: #b3261e; min-height: 1.2em; }
+#link-acesso-codigo { text-transform: uppercase; letter-spacing: 0.08em; }
