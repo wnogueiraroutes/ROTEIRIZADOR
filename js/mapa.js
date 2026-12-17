@@ -587,6 +587,105 @@ function initSetorizacaoForm() {
       renderDiasAtivosGrid();
     }
   });
+
+  /* Carga mínima, teto de Part Time e raio VT definem se o setor é atendido,
+     o contrato e o modal — mudar depois de setorizar reclassifica os setores. */
+  ["param-min", "param-pt-max", "param-raio-vt"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", reclassificarSetoresPorParametros);
+  });
+}
+
+/**
+ * Reavalia todos os setores existentes com os parâmetros atuais da tela,
+ * sem refazer a divisão das lojas:
+ *  - carga >= mínima: setor atendido (ganha cor se estava como Sem Setor);
+ *  - carga < mínima: Sem Setor (cinza);
+ *  - Modal pelo raio (VT até o raio VT, senão Motorizado) e contrato
+ *    Part Time até o teto de Part Time (Motorizado é sempre Full Time).
+ * Setores replicados da planilha ficam como vieram.
+ */
+function reclassificarSetoresPorParametros() {
+  if (isReadOnlyMode || !sectorized || !currentStudy || !currentStudy.sectors) {
+    return;
+  }
+
+  var params = readSectorizationParams();
+  var alterados = 0;
+  var passaramAtender = 0;
+  var deixaramDeAtender = 0;
+
+  currentStudy.sectors.forEach(function (sector) {
+    if (sector.setorReplicado) {
+      return;
+    }
+    var members = currentStudy.rows.filter(function (row) { return row["SETOR SISTEMA"] === sector.number; });
+    if (members.length === 0) {
+      return;
+    }
+
+    var radiusKm = computeGroupRadiusKm(members);
+    var hoursTotal = 0;
+    members.forEach(function (row) { hoursTotal += computeWeeklyHours(row); });
+
+    var modal = radiusKm <= params.radiusVT ? "VT" : "Motorizado";
+    var atende = hoursTotal >= params.minHours;
+    var contrato = !atende ? "" : (modal === "Motorizado" ? "Full Time" : (hoursTotal <= params.maxPartTime ? "Part Time" : "Full Time"));
+
+    var antes = String(sector.attended) + "|" + sector.contrato + "|" + sector.modal;
+    var estavaAtendido = Boolean(sector.attended) && sector.color !== UNASSIGNED_PIN_COLOR;
+
+    sector.hoursTotal = hoursTotal;
+    sector.modal = modal;
+    sector.contrato = contrato;
+
+    if (atende) {
+      sector.attended = true;
+      members.forEach(function (row) {
+        row["TIPO DE CONTRAÇÃO"] = contrato;
+        row.MODAL = modal;
+      });
+      if (!estavaAtendido) {
+        colorirSetores(currentStudy, [sector]);
+        passaramAtender++;
+      }
+    } else {
+      marcarSemSetor(sector);
+      if (estavaAtendido) {
+        deixaramDeAtender++;
+        /* Setor sem atendimento não é roteirizado: descarta o roteiro antigo. */
+        members.forEach(function (row) { delete row.ROTEIRO_SLOTS; });
+      }
+    }
+
+    if (antes !== String(sector.attended) + "|" + sector.contrato + "|" + sector.modal) {
+      alterados++;
+    }
+  });
+
+  if (alterados === 0) {
+    return;
+  }
+
+  sectorSummary = currentStudy.sectors;
+
+  updateStudy(currentStudy).catch(function (error) {
+    console.error("Error saving sector reclassification:", error);
+    window.alert(sbExplainError(error));
+  });
+
+  renderMapPins();
+  if (isResumoPanelOpen()) {
+    renderResumoContent();
+  }
+
+  var message = alterados + " setor(es) reclassificado(s) com os novos parâmetros.";
+  if (passaramAtender > 0) {
+    message += "\n" + passaramAtender + " passou(aram) a ser atendido(s).";
+  }
+  if (deixaramDeAtender > 0) {
+    message += "\n" + deixaramDeAtender + " ficou(aram) abaixo da carga mínima e agora é(são) Sem Setor.";
+  }
+  window.alert(message);
 }
 
 function readSectorizationParams() {
