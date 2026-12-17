@@ -566,8 +566,12 @@ function initSidebar() {
 }
 
 function initSetorizacaoForm() {
+  /* Os ?ltimos par?metros aplicados ficam gravados no estudo (ver
+     guardarParametrosDoEstudo); estudo sem eles abre com os padr?es. */
+  var salvos = (currentStudy && currentStudy.sectorizationParams) || {};
   Object.keys(DEFAULT_SECTORIZATION_PARAMS).forEach(function (id) {
-    document.getElementById(id).value = DEFAULT_SECTORIZATION_PARAMS[id];
+    var salvo = Number(salvos[id]);
+    document.getElementById(id).value = isFinite(salvo) && salvos[id] !== null && salvos[id] !== "" ? salvo : DEFAULT_SECTORIZATION_PARAMS[id];
   });
 
   document.getElementById("btn-setorizar").addEventListener("click", runSetorizarClick);
@@ -591,7 +595,39 @@ function initSetorizacaoForm() {
   /* Carga mínima, teto de Part Time e raio VT definem se o setor é atendido,
      o contrato e o modal — mudar depois de setorizar reclassifica os setores. */
   ["param-min", "param-pt-max", "param-raio-vt"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", reclassificarSetoresPorParametros);
+    document.getElementById(id).addEventListener("change", function () {
+      guardarParametrosDoEstudo();
+      if (!reclassificarSetoresPorParametros()) {
+        salvarEstudoSilencioso("parametros da setorizacao");
+      }
+    });
+  });
+  ["param-ft-max", "param-raio-motorizado"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", function () {
+      guardarParametrosDoEstudo();
+      salvarEstudoSilencioso("parametros da setorizacao");
+    });
+  });
+}
+
+/** Copia os par?metros da tela para o estudo (vai junto no pr?ximo updateStudy). */
+function guardarParametrosDoEstudo() {
+  if (isReadOnlyMode || !currentStudy) {
+    return;
+  }
+  var params = {};
+  Object.keys(DEFAULT_SECTORIZATION_PARAMS).forEach(function (id) {
+    params[id] = Number(document.getElementById(id).value) || 0;
+  });
+  currentStudy.sectorizationParams = params;
+}
+
+function salvarEstudoSilencioso(descricao) {
+  if (isReadOnlyMode || !currentStudy) {
+    return;
+  }
+  updateStudy(currentStudy).catch(function (error) {
+    console.error("Error saving " + descricao + ":", error);
   });
 }
 
@@ -602,11 +638,12 @@ function initSetorizacaoForm() {
  *  - carga < mínima: Sem Setor (cinza);
  *  - Modal pelo raio (VT até o raio VT, senão Motorizado) e contrato
  *    Part Time até o teto de Part Time (Motorizado é sempre Full Time).
- * Setores replicados da planilha ficam como vieram.
+ * Setores replicados da planilha ficam como vieram. Devolve true quando
+ * alterou algum setor (e j? salvou o estudo).
  */
 function reclassificarSetoresPorParametros() {
   if (isReadOnlyMode || !sectorized || !currentStudy || !currentStudy.sectors) {
-    return;
+    return false;
   }
 
   var params = readSectorizationParams();
@@ -663,7 +700,7 @@ function reclassificarSetoresPorParametros() {
   });
 
   if (alterados === 0) {
-    return;
+    return false;
   }
 
   sectorSummary = currentStudy.sectors;
@@ -704,6 +741,7 @@ function runSetorizarClick() {
   }
 
   var params = readSectorizationParams();
+  guardarParametrosDoEstudo();
 
   var result = runSectorization(currentStudy.rows, params);
 
@@ -731,6 +769,7 @@ function runSetorizarClick() {
   }
   message += buildDuplicateFixMessage(duplicateFix);
   window.alert(message);
+  return true;
 }
 
 /**
