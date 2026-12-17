@@ -306,8 +306,8 @@ function renderSectorReport(container, study, options) {
       "<td>" + escapeHtml(String(sector.label)) + "</td>" +
       '<td title="' + escapeHtml(sector.colaboradorNome || "—") + '"><span>' + escapeHtml(sector.colaboradorNome || "—") + "</span></td>" +
       '<td>' + (!isReadOnly && sector.attended && options && options.onTrocarCor
-        ? '<button type="button" class="color-swatch color-swatch-btn" style="background-color:' + sector.color + ';" title="Trocar a cor do setor" aria-label="Trocar a cor do setor"></button>'
-        : '<span class="color-swatch" style="background-color:' + sector.color + ';"></span>') + '</td>' +
+        ? '<button type="button" class="color-swatch color-swatch-btn" style="background-color:' + escapeHtml(sector.color) + ';" title="Trocar a cor do setor" aria-label="Trocar a cor do setor"></button>'
+        : '<span class="color-swatch" style="background-color:' + escapeHtml(sector.color) + ';"></span>') + '</td>' +
       "<td>" + formatHours(sector.hoursTotal) + "</td>" +
       "<td>" + formatHours(sector.hoursVisit) + "</td>" +
       "<td>" + sector.storeCount + "</td>" +
@@ -484,7 +484,8 @@ function formatHours(value) {
 }
 
 function escapeHtml(value) {
+  /* Escapa também aspas: o valor é usado dentro de atributos (value="...", title="..."). */
   var div = document.createElement("div");
   div.textContent = value;
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/`/g, "&#96;");
 }

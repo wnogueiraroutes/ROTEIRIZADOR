@@ -488,7 +488,8 @@ function copyText(text, button) {
 }
 
 function escapeHtml(value) {
+  /* Escapa também aspas: o valor é usado dentro de atributos (value="...", title="..."). */
   var div = document.createElement("div");
   div.textContent = value === null || value === undefined ? "" : value;
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/`/g, "&#96;");
 }

@@ -1108,7 +1108,7 @@ function renderDowntradeEmployeePins() {
     var color = assignedSector ? assignedSector.color : "#9aa0ad";
 
     L.marker([employee.LATITUDE, employee.LONGITUDE], {
-      icon: L.divIcon({ className: "", html: '<div style="width:14px;height:14px;border-radius:50%;background:' + color + ';border:2px solid white;box-shadow:0 0 0 1px ' + color + ';"></div>', iconSize: [16, 16], iconAnchor: [8, 8] })
+      icon: L.divIcon({ className: "", html: '<div style="width:14px;height:14px;border-radius:50%;background:' + escapeHtml(color) + ';border:2px solid white;box-shadow:0 0 0 1px ' + escapeHtml(color) + ';"></div>', iconSize: [16, 16], iconAnchor: [8, 8] })
     })
       .bindPopup(buildDowntradeEmployeePopupHtml(employee, assignedSector))
       .addTo(downtradeEmployeeLayer);
@@ -1127,7 +1127,7 @@ function buildDowntradeEmployeePopupHtml(employee, assignedSector) {
     Number(document.getElementById("downtrade-raio-colaborador").value) || Infinity
   );
 
-  var selectHtml = '<select class="text-input downtrade-employee-sector-select" data-codigo="' + employee.CODIGO + '"><option value="">Sem setor</option>' +
+  var selectHtml = '<select class="text-input downtrade-employee-sector-select" data-codigo="' + escapeHtml(String(employee.CODIGO)) + '"><option value="">Sem setor</option>' +
     options.map(function (sector) {
       var selected = assignedSector && assignedSector.number === sector.number ? " selected" : "";
       return '<option value="' + sector.number + '"' + selected + ">" + escapeHtml(sector.rota || sector.label) + "</option>";
@@ -1138,7 +1138,7 @@ function buildDowntradeEmployeePopupHtml(employee, assignedSector) {
     '<div class="store-popup-row"><span class="store-popup-label">Colaborador</span><span class="store-popup-value">' + escapeHtml(String(employee["NOME COLABORADOR"] || "—")) + "</span></div>" +
     '<div class="store-popup-row"><span class="store-popup-label">Setor atual</span><span class="store-popup-value">' + escapeHtml(assignedSector ? (assignedSector.rota || assignedSector.label) : "—") + "</span></div>" +
     '<div class="store-popup-row">' + selectHtml + "</div>" +
-    '<button type="button" class="btn btn-secondary btn-sm downtrade-employee-assign-btn" data-codigo="' + employee.CODIGO + '" style="margin-top:8px;width:100%;">Atribuir</button>' +
+    '<button type="button" class="btn btn-secondary btn-sm downtrade-employee-assign-btn" data-codigo="' + escapeHtml(String(employee.CODIGO)) + '" style="margin-top:8px;width:100%;">Atribuir</button>' +
     "</div>"
   );
 }

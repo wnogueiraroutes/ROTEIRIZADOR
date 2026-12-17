@@ -157,7 +157,7 @@ function renderVendasReport(container, study, options) {
       "<td>" + escapeHtml(sector.rota || sector.label) + (sector.setorReplicado ? ' <span class="field-hint">(setor da planilha)</span>' : "") + (sector.semHcDeclarado ? ' <span class="field-hint">(sem HC declarado)</span>' : "") + (sector.hcAcimaNecessario ? ' <span class="field-hint">(HC acima do necessário)</span>' : "") + (sector.hcInsuficiente ? ' <span class="field-hint">(HC insuficiente — dividido por cidade)</span>' : "") + "</td>" +
       "<td>" + escapeHtml(sector.colaborador || "—") + "</td>" +
       "<td>" + escapeHtml(sector.perfil || "—") + "</td>" +
-      '<td><span class="color-swatch" style="background-color:' + sector.color + ';"></span></td>' +
+      '<td><span class="color-swatch" style="background-color:' + escapeHtml(sector.color) + ';"></span></td>' +
       "<td>" + sector.storeCount + "</td>" +
       "<td>" + formatVendasHours(sector.hoursTotal) + "</td>" +
       "<td>" + (sector.overloaded ? '<span style="color:#b3261e;font-weight:700;">Sim</span>' : "Não") + "</td>" +

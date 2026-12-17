@@ -159,7 +159,7 @@ function renderDowntradeReport(container, study, options) {
       "<td>" + escapeHtml(sector.uf || "—") + "</td>" +
       "<td>" + escapeHtml(sector.rota || sector.label) + "</td>" +
       "<td>" + escapeHtml(sector.colaboradorNome || sector.colaborador || "—") + "</td>" +
-      '<td><span class="color-swatch" style="background-color:' + sector.color + ';"></span></td>' +
+      '<td><span class="color-swatch" style="background-color:' + escapeHtml(sector.color) + ';"></span></td>' +
       "<td>" + sector.storeCount + "</td>" +
       "<td>" + formatDowntradeHours(sector.cargaMensalTotal) + "</td>" +
       "<td>" + (sector.overloaded ? '<span style="color:#b3261e;font-weight:700;">Sim</span>' : "Não") + "</td>" +
