@@ -20,7 +20,7 @@
    can't be reused elsewhere if someone reads this file.
    ========================================================= */
 
-var GOOGLE_ROUTES_API_KEY = "CHAVE-REMOVIDA";
+var GOOGLE_ROUTES_API_KEY = "AIzaSyA3YyfKi_OdglD2_7wWN-2ZK5b2xVuUK4c";
 var GOOGLE_ROUTES_ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes";
 var GOOGLE_ROUTES_TRANSIT_FIELD_MASK =
   "routes.duration,routes.distanceMeters,routes.travelAdvisory.transitFare,routes.legs.steps.transitDetails,routes.legs.steps.travelMode";
