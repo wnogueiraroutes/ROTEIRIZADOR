@@ -339,7 +339,7 @@ function saveStudy() {
     })
     .catch(function (error) {
       console.error("Error saving study:", error);
-      showFormMessage("Não foi possível salvar o estudo. Tente novamente.", "error");
+      showFormMessage(sbExplainError(error), "error");
     });
 }
 

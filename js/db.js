@@ -116,6 +116,33 @@ function sbRunInGroups(tasks, size) {
   return nextGroup();
 }
 
+/**
+ * Texto para o usuário quando uma gravação falha: traduz os motivos mais comuns
+ * e, nos demais, mostra a mensagem do banco (sem isso o erro vira "tente novamente").
+ */
+function sbExplainError(error) {
+  var detail = String((error && error.message) || error || "").trim();
+  var lower = detail.toLowerCase();
+  var reason;
+
+  if (lower.indexOf("limite de") !== -1 && lower.indexOf("por semana") !== -1) {
+    reason = "Seu acesso atingiu o limite semanal de estudos (" + detail + ") Peça ao administrador para ajustar.";
+  } else if (lower.indexOf("row-level security") !== -1 || lower.indexOf("permission denied") !== -1) {
+    reason = "Seu acesso não permite salvar estudos deste cliente. Confira com o administrador a restrição de cliente do seu acesso.";
+  } else if (lower.indexOf("jwt") !== -1 || lower.indexOf("not authenticated") !== -1) {
+    reason = "Sua sessão expirou. Entre novamente e repita a importação.";
+  } else if (lower.indexOf("timeout") !== -1 || lower.indexOf("timed out") !== -1) {
+    reason = "O banco demorou demais para gravar (base muito grande). Tente dividir a planilha em partes menores.";
+  } else if (lower.indexOf("failed to fetch") !== -1 || lower.indexOf("networkerror") !== -1 || lower.indexOf("load failed") !== -1) {
+    reason = "Sem conexão com o banco (rede instável ou bloqueio do navegador/firewall). Tente novamente.";
+  } else if (lower.indexOf("payload") !== -1 || lower.indexOf("too large") !== -1 || lower.indexOf("413") !== -1) {
+    reason = "A planilha é grande demais para enviar de uma vez. Tente dividir em partes menores.";
+  } else {
+    reason = "Não foi possível salvar o estudo.";
+  }
+  return detail && reason.indexOf(detail) === -1 ? reason + " (Detalhe: " + detail + ")" : reason;
+}
+
 /** Compatibilidade com o código antigo, que "abria" o banco. */
 function openDatabase() {
   return sbReady.then(function () {

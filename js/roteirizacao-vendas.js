@@ -252,7 +252,7 @@ function saveVendasStudy() {
     })
     .catch(function (error) {
       console.error("Error saving vendas study:", error);
-      showVendasFormMessage("Não foi possível salvar o estudo. Tente novamente.", "error");
+      showVendasFormMessage(sbExplainError(error), "error");
     });
 }
 
