@@ -1334,10 +1334,15 @@ function initVendasDrawTool() {
 
   document.getElementById("vendas-btn-apagar").addEventListener("click", clearVendasDrawSelection);
 
-  vendasMapInstance.on("mousedown", onVendasDrawStart);
-  vendasMapInstance.on("mousemove", onVendasDrawMove);
-  vendasMapInstance.on("mouseup", onVendasDrawEnd);
+  vendasDesenho = ligarDesenho(vendasMapInstance, {
+    ativo: function () { return vendasIsDrawMode; },
+    iniciar: onVendasDrawStart,
+    mover: onVendasDrawMove,
+    terminar: onVendasDrawEnd
+  });
 }
+
+var vendasDesenho = null;
 
 function setVendasDrawMode(enabled) {
   if (enabled && vendasIsMeasureMode) {
@@ -1349,11 +1354,10 @@ function setVendasDrawMode(enabled) {
 
   var button = document.getElementById("vendas-btn-desenhar");
   button.classList.toggle("is-active", enabled);
-  vendasMapInstance.dragging[enabled ? "disable" : "enable"]();
-  vendasMapInstance.getContainer().style.cursor = enabled ? "crosshair" : "";
+  vendasDesenho.modo(enabled);
 }
 
-function onVendasDrawStart(event) {
+function onVendasDrawStart(latlng) {
   if (!vendasIsDrawMode) {
     return;
   }
@@ -1362,7 +1366,7 @@ function onVendasDrawStart(event) {
   }
 
   vendasIsDrawing = true;
-  vendasDrawPoints = [event.latlng];
+  vendasDrawPoints = [latlng];
   vendasDrawPolygon = L.polygon(vendasDrawPoints, {
     color: "#1b1fd6",
     weight: 2,
@@ -1372,11 +1376,11 @@ function onVendasDrawStart(event) {
   }).addTo(vendasMapInstance);
 }
 
-function onVendasDrawMove(event) {
+function onVendasDrawMove(latlng) {
   if (!vendasIsDrawMode || !vendasIsDrawing || !vendasDrawPolygon) {
     return;
   }
-  vendasDrawPoints.push(event.latlng);
+  vendasDrawPoints.push(latlng);
   vendasDrawPolygon.setLatLngs(vendasDrawPoints);
 }
 

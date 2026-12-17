@@ -54,6 +54,7 @@ var routingControl = null;
 var isDrawMode = false;
 var isDrawing = false;
 var drawPoints = [];
+var drawPointerId = null;
 /* Holds an open L.polyline while the pencil stroke is in progress, then the
    closed, filled L.polygon once the mouse is released (see onDrawStart /
    closeDrawShape) — hence "layer" rather than "polygon". */
@@ -1561,6 +1562,8 @@ function initMap() {
 
 /* ---------- Draw tool (freehand lasso selection on the map) ---------- */
 
+var desenhoControle = null;
+
 function initDrawTool() {
   document.getElementById("btn-desenhar").addEventListener("click", function () {
     setDrawMode(!isDrawMode);
@@ -1568,9 +1571,12 @@ function initDrawTool() {
 
   document.getElementById("btn-apagar").addEventListener("click", clearDrawSelection);
 
-  mapInstance.on("mousedown", onDrawStart);
-  mapInstance.on("mousemove", onDrawMove);
-  mapInstance.on("mouseup", onDrawEnd);
+  desenhoControle = ligarDesenho(mapInstance, {
+    ativo: function () { return isDrawMode; },
+    iniciar: onDrawStart,
+    mover: onDrawMove,
+    terminar: onDrawEnd
+  });
 }
 
 function setDrawMode(enabled) {
@@ -1581,17 +1587,14 @@ function setDrawMode(enabled) {
   isDrawMode = enabled;
   isDrawing = false;
 
-  var button = document.getElementById("btn-desenhar");
-  button.classList.toggle("is-active", enabled);
-  mapInstance.dragging[enabled ? "disable" : "enable"]();
-  mapInstance.getContainer().style.cursor = enabled ? "crosshair" : "";
+  document.getElementById("btn-desenhar").classList.toggle("is-active", enabled);
+  desenhoControle.modo(enabled);
 }
 
 /**
- * Starts a freehand selection: as long as the mouse stays pressed down,
- * every point the cursor passes over is added to the stroke (it can
- * curve freely, no fixed radius). The region is only closed and filled
- * once the mouse is released.
+ * Starts a freehand selection: as long as the pointer stays pressed down,
+ * every point it passes over is added to the stroke (it can curve freely,
+ * no fixed radius). The region is only closed and filled once released.
  *
  * The stroke in progress is an L.polyline, NOT an L.polygon, and that is
  * the whole point. A polygon always closes its ring, so Leaflet kept
@@ -1601,7 +1604,7 @@ function setDrawMode(enabled) {
  * follows the cursor, which is what a pencil does; closeDrawShape()
  * swaps in the filled polygon at the end.
  */
-function onDrawStart(event) {
+function onDrawStart(latlng) {
   if (!isDrawMode) {
     return;
   }
@@ -1610,23 +1613,23 @@ function onDrawStart(event) {
   }
 
   isDrawing = true;
-  drawPoints = [event.latlng];
+  drawPoints = [latlng];
   drawLayer = L.polyline(drawPoints, {
     color: "#1b1fd6",
     weight: 2,
     // Leaflet simplifies (removes "redundant" points from) polylines/
     // polygons by default to save rendering work — smoothFactor: 0
-    // turns that off so the shape hugs the mouse path exactly, like a
+    // turns that off so the shape hugs the pointer path exactly, like a
     // pencil, instead of a coarser, more angular approximation of it.
     smoothFactor: 0
   }).addTo(mapInstance);
 }
 
-function onDrawMove(event) {
+function onDrawMove(latlng) {
   if (!isDrawMode || !isDrawing || !drawLayer) {
     return;
   }
-  drawPoints.push(event.latlng);
+  drawPoints.push(latlng);
   drawLayer.setLatLngs(drawPoints);
 }
 
@@ -1657,7 +1660,7 @@ function onDrawEnd() {
 }
 
 /**
- * Called once the mouse is released. Closes the freehand shape by
+ * Called once the pointer is released. Closes the freehand shape by
  * connecting the last point back to the first, whether or not the user's
  * own movement happened to end near where it started, so the selected
  * area is always a complete region (never an "open" line).

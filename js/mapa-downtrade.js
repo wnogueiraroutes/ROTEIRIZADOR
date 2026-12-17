@@ -466,10 +466,15 @@ function initDowntradeDrawTool() {
   });
   document.getElementById("downtrade-btn-apagar").addEventListener("click", clearDowntradeDrawSelection);
 
-  downtradeMapInstance.on("mousedown", onDowntradeDrawStart);
-  downtradeMapInstance.on("mousemove", onDowntradeDrawMove);
-  downtradeMapInstance.on("mouseup", onDowntradeDrawEnd);
+  downtradeDesenho = ligarDesenho(downtradeMapInstance, {
+    ativo: function () { return downtradeIsDrawMode; },
+    iniciar: onDowntradeDrawStart,
+    mover: onDowntradeDrawMove,
+    terminar: onDowntradeDrawEnd
+  });
 }
+
+var downtradeDesenho = null;
 
 function setDowntradeDrawMode(enabled) {
   if (enabled && downtradeIsMeasureMode) {
@@ -480,23 +485,22 @@ function setDowntradeDrawMode(enabled) {
 
   var button = document.getElementById("downtrade-btn-desenhar");
   button.classList.toggle("is-active", enabled);
-  downtradeMapInstance.dragging[enabled ? "disable" : "enable"]();
-  downtradeMapInstance.getContainer().style.cursor = enabled ? "crosshair" : "";
+  downtradeDesenho.modo(enabled);
 }
 
-function onDowntradeDrawStart(event) {
+function onDowntradeDrawStart(latlng) {
   if (!downtradeIsDrawMode) return;
   if (downtradeDrawLayer) {
     downtradeMapInstance.removeLayer(downtradeDrawLayer);
   }
   downtradeIsDrawing = true;
-  downtradeDrawPoints = [event.latlng];
+  downtradeDrawPoints = [latlng];
   downtradeDrawLayer = L.polyline(downtradeDrawPoints, { color: "#1b1fd6", weight: 2, smoothFactor: 0 }).addTo(downtradeMapInstance);
 }
 
-function onDowntradeDrawMove(event) {
+function onDowntradeDrawMove(latlng) {
   if (!downtradeIsDrawMode || !downtradeIsDrawing || !downtradeDrawLayer) return;
-  downtradeDrawPoints.push(event.latlng);
+  downtradeDrawPoints.push(latlng);
   downtradeDrawLayer.setLatLngs(downtradeDrawPoints);
 }
 
